@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBestScore, setBestScore } from './storage'
 import { getSyntaxBestScore, setSyntaxBestScore } from './storage'
+import { getTotalScore, loadTotalScore, setTotalScore } from './storage'
 
 const KEY = 'livecode-game-bestscore'
 
@@ -113,5 +114,61 @@ describe('Syntax Rush best score storage (spec 0002)', () => {
     vi.stubGlobal('localStorage', undefined)
     expect(getSyntaxBestScore()).toBe(0)
     expect(() => setSyntaxBestScore(5)).not.toThrow()
+  })
+})
+
+describe('total score storage (spec 0004, AC-18 and AC-19)', () => {
+  const TOTAL_KEY = 'livecode-game-total-score'
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads null when nothing is saved', () => {
+    stubStorage()
+    expect(getTotalScore()).toBeNull()
+  })
+
+  it('reads a saved 0 as 0, not as "not set"', () => {
+    stubStorage({ [TOTAL_KEY]: '0' })
+    expect(getTotalScore()).toBe(0)
+  })
+
+  it.each(['abc', '', '  ', 'NaN', 'Infinity', '-5'])('reads the corrupted value %j as null', (value) => {
+    stubStorage({ [TOTAL_KEY]: value })
+    expect(getTotalScore()).toBeNull()
+  })
+
+  it('reads null instead of throwing when storage is blocked or missing', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+    })
+    expect(getTotalScore()).toBeNull()
+    vi.stubGlobal('localStorage', undefined)
+    expect(getTotalScore()).toBeNull()
+    expect(() => setTotalScore(5)).not.toThrow()
+  })
+
+  it('setTotalScore() writes only its own key', () => {
+    const data = stubStorage({ [KEY]: '128' })
+    setTotalScore(900)
+    expect(getTotalScore()).toBe(900)
+    expect(data.get(KEY)).toBe('128')
+  })
+
+  it('loadTotalScore() saves the seed when no total exists', () => {
+    const data = stubStorage()
+    expect(loadTotalScore(450)).toBe(450)
+    expect(data.get(TOTAL_KEY)).toBe('450')
+  })
+
+  it('loadTotalScore() ignores the seed once a total exists, however many times it runs', () => {
+    const data = stubStorage()
+    expect(loadTotalScore(450)).toBe(450)
+    expect(loadTotalScore(450)).toBe(450)
+    expect(loadTotalScore(999)).toBe(450)
+    expect(data.get(TOTAL_KEY)).toBe('450')
   })
 })

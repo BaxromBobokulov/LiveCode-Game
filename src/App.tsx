@@ -1,7 +1,7 @@
 import { GameCanvas } from './features/game/GameCanvas'
 import { GameOverScreen } from './features/game/GameOverScreen'
 import { Hud } from './features/game/Hud'
-import { MainMenu } from './features/game/MainMenu'
+import { DashboardShell } from './features/dashboard/DashboardShell'
 import { useGameStore } from './store/gameStore'
 import { SyntaxRushCanvas } from './features/game/SyntaxRushCanvas'
 import { SyntaxRushGameOver } from './features/game/SyntaxRushGameOver'
@@ -17,7 +17,7 @@ function App() {
 
   return (
     <main className="h-full bg-canvas font-sans text-ink">
-      {status === 'menu' && <MainMenu />}
+      {status === 'menu' && <DashboardShell />}
       {inRun && (
         // The run fills the whole viewport. The game world is drawn at SCALE
         // (constants/game.ts), so it reads well on a large screen.

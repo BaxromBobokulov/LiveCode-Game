@@ -3,6 +3,7 @@
 **Date**: 2026-11-18
 **Status**: Accepted
 **Amended by**: [0003](../0003-syntax-rush-word-obstacles/index.md) (word obstacles; Accepted, built)
+**Amended by**: [0004](../0004-dashboard-shell/index.md) (dashboard shell: the menu's Play button swap in AC-1 now lives in the hero carousel's first slide and autofocused Play Now; the AC-2 gate is unchanged)
 **Amended**: 2026-11-19, Play button swap (AC-1, the menu notes, value sourcing, build plan task 12; reasoning in rationale.md, H)
 **Amended**: 2026-11-19, difficulty retune in commit a07971b (AC-7 visible time, the constants list, the visible time invariant; reasoning in rationale.md, I)
 

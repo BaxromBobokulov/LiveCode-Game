@@ -46,3 +46,47 @@ export function setSyntaxBestScore(score: number): void {
     // Storage is full or blocked. The score stays in memory for this visit.
   }
 }
+
+// --- Total score (spec 0004) ---
+// Every finished run's score added up, both modes together. Its own key, so
+// neither best score key is ever written by it.
+
+const TOTAL_SCORE_KEY = 'livecode-game-total-score'
+
+/**
+ * Reads the saved total score, or null when it is not set: missing, empty,
+ * not a number, negative, or storage blocked. Unlike the best scores, a saved
+ * 0 is a real value here, so a player with no points yet is not seeded again.
+ */
+export function getTotalScore(): number | null {
+  try {
+    const raw = localStorage.getItem(TOTAL_SCORE_KEY)
+    if (raw === null || raw.trim() === '') return null
+    const stored = Number(raw)
+    return Number.isFinite(stored) && stored >= 0 ? Math.floor(stored) : null
+  } catch {
+    return null
+  }
+}
+
+/** Saves the total score. A failed save is ignored. */
+export function setTotalScore(total: number): void {
+  try {
+    localStorage.setItem(TOTAL_SCORE_KEY, String(total))
+  } catch {
+    // Storage is full or blocked. The total stays in memory for this visit.
+  }
+}
+
+/**
+ * The total to start a visit with (spec 0004, AC-19). When a total is saved,
+ * it is returned as is and `seed` is ignored. When none is saved (the first
+ * visit after this feature shipped), `seed` is saved once and returned, so
+ * every later visit reads the saved value and never adds the seed again.
+ */
+export function loadTotalScore(seed: number): number {
+  const saved = getTotalScore()
+  if (saved !== null) return saved
+  setTotalScore(seed)
+  return seed
+}

@@ -5,6 +5,20 @@ import type { GameMode, TypingStats } from '../engine/types'
 import { getSyntaxBestScore, setSyntaxBestScore } from '../lib/storage'
 import { SYNTAX_LIVES } from '../constants/game'
 import { trackGameOver, trackGameStart } from '../lib/analytics'
+import { loadTotalScore, setTotalScore } from '../lib/storage'
+
+// Both best scores are read once, when the store is created. The total score
+// seed (spec 0004, AC-19) needs them before the store object exists.
+const initialBestScore = getBestScore()
+const initialSyntaxBestScore = getSyntaxBestScore()
+
+/** Adds a finished run to the total and saves it. A run worth 0 changes nothing, so it skips the write. */
+function addToTotal(total: number, runScore: number): number {
+  if (runScore <= 0) return total
+  const next = total + runScore
+  setTotalScore(next)
+  return next
+}
 
 type GameStore = {
   status: GameStatus
@@ -37,13 +51,17 @@ type GameStore = {
   /** Updates the combo. Does nothing if unchanged, so mashing wrong keys at 0 notifies nobody. */
   setCombo: (combo: number) => void
   endSyntaxGame: (finalScore: number, stats: TypingStats) => void
+
+  // --- Dashboard progress (spec 0004) ---
+  /** Every finished run's score added up, both modes. Grows only at Game Over; a quit run adds nothing. */
+  totalScore: number
 }
 
 export const useGameStore = create<GameStore>()((set, get) => ({
   status: 'menu',
   score: 0,
   // Read once, when the store is created, so the menu shows it right away.
-  bestScore: getBestScore(),
+  bestScore: initialBestScore,
 
   startGame: () => {
     set({ status: 'playing', score: 0, mode: 'classic' })
@@ -67,6 +85,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     set({
       status: 'gameover',
       score: finalScore,
+      totalScore: addToTotal(get().totalScore, finalScore),
       ...(isNewBest && { bestScore: finalScore }),
     })
     trackGameOver('classic', finalScore)
@@ -76,7 +95,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   // --- Syntax Rush (spec 0002) ---
   mode: 'classic',
-  syntaxBestScore: getSyntaxBestScore(),
+  syntaxBestScore: initialSyntaxBestScore,
   lives: SYNTAX_LIVES,
   combo: 0,
   lastStats: null,
@@ -102,8 +121,14 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       status: 'gameover',
       score: finalScore,
       lastStats: stats,
+      totalScore: addToTotal(get().totalScore, finalScore),
       ...(isNewBest && { syntaxBestScore: finalScore }),
     })
     trackGameOver('syntax', finalScore, stats)
   },
+
+  // --- Dashboard progress (spec 0004) ---
+  // First visit after this shipped: start from both best scores, saved once.
+  // Every later visit reads the saved total and ignores this seed.
+  totalScore: loadTotalScore(initialBestScore + initialSyntaxBestScore),
 }))

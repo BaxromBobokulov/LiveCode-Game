@@ -3,6 +3,15 @@ import { useGameStore } from './gameStore'
 
 const initialState = useGameStore.getState()
 
+/**
+ * The values a setItem spy wrote under one key. Since spec 0004 every finished
+ * run also saves the total score under its own key, so the best score tests
+ * look only at writes to the key they are about.
+ */
+function writesTo(setItem: ReturnType<typeof vi.fn>, key: string): string[] {
+  return setItem.mock.calls.filter(([k]) => k === key).map(([, value]) => value as string)
+}
+
 describe('gameStore', () => {
   beforeEach(() => {
     useGameStore.setState(initialState, true)
@@ -103,7 +112,7 @@ describe('gameStore', () => {
 
     useGameStore.getState().endGame(50)
     useGameStore.getState().endGame(120)
-    expect(setItem).toHaveBeenCalledTimes(1)
+    expect(writesTo(setItem, 'livecode-game-bestscore')).toEqual(['120'])
   })
 })
 
@@ -153,8 +162,9 @@ describe('gameStore best score persistence', () => {
     expect(store.getState().bestScore).toBe(0)
   })
 
-  it('does not write to storage just by being created', async () => {
-    const { setItem } = stubStorage({ [KEY]: '128' })
+  it('does not write the best score just by being created', async () => {
+    // A total is already saved, so the one time seed (spec 0004) has nothing to write either.
+    const { setItem } = stubStorage({ [KEY]: '128', 'livecode-game-total-score': '128' })
 
     await loadFreshStore()
 
@@ -167,7 +177,7 @@ describe('gameStore best score persistence', () => {
 
     store.getState().endGame(200)
 
-    expect(setItem).toHaveBeenCalledExactlyOnceWith(KEY, '200')
+    expect(writesTo(setItem, KEY)).toEqual(['200'])
     expect(data.get(KEY)).toBe('200')
     expect(store.getState().bestScore).toBe(200)
   })
@@ -178,7 +188,7 @@ describe('gameStore best score persistence', () => {
 
     store.getState().endGame(64)
 
-    expect(setItem).not.toHaveBeenCalled()
+    expect(writesTo(setItem, KEY)).toEqual([])
     expect(data.get(KEY)).toBe('128')
     expect(store.getState().bestScore).toBe(128)
   })
@@ -189,7 +199,7 @@ describe('gameStore best score persistence', () => {
 
     store.getState().endGame(128)
 
-    expect(setItem).not.toHaveBeenCalled()
+    expect(writesTo(setItem, KEY)).toEqual([])
     expect(store.getState().bestScore).toBe(128)
   })
 
@@ -199,7 +209,7 @@ describe('gameStore best score persistence', () => {
 
     store.getState().endGame(0)
 
-    expect(setItem).not.toHaveBeenCalled()
+    expect(writesTo(setItem, KEY)).toEqual([])
   })
 
   it('writes only on the runs that set a new record across several runs', async () => {
@@ -211,7 +221,7 @@ describe('gameStore best score persistence', () => {
       store.getState().endGame(finalScore)
     }
 
-    expect(setItem.mock.calls.map(([, value]) => value)).toEqual(['50', '80', '120'])
+    expect(writesTo(setItem, KEY)).toEqual(['50', '80', '120'])
     expect(store.getState().bestScore).toBe(120)
   })
 
@@ -225,7 +235,7 @@ describe('gameStore best score persistence', () => {
     store.getState().resumeGame()
     store.getState().resetToMenu()
 
-    expect(setItem).not.toHaveBeenCalled()
+    expect(writesTo(setItem, KEY)).toEqual([])
     expect(store.getState().bestScore).toBe(128)
   })
 
@@ -326,11 +336,11 @@ describe('gameStore Syntax Rush (spec 0002)', () => {
       syntaxBestScore: 120,
       lastStats: stats,
     })
-    expect(setItem).toHaveBeenCalledExactlyOnceWith(SYNTAX_KEY, '120')
+    expect(writesTo(setItem, SYNTAX_KEY)).toEqual(['120'])
 
     useGameStore.getState().endSyntaxGame(50, stats)
     expect(useGameStore.getState().syntaxBestScore).toBe(120)
-    expect(setItem).toHaveBeenCalledTimes(1)
+    expect(writesTo(setItem, SYNTAX_KEY)).toEqual(['120'])
   })
 
   it('endSyntaxGame() never touches the Classic best score or its key', () => {
