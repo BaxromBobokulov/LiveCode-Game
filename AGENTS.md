@@ -35,6 +35,7 @@ Use the following stack (matches the main LiveCode app, so this can be integrate
 - **Plain HTML5 Canvas + `requestAnimationFrame`** for the actual game rendering and loop — no game engine (no Phaser, no Kaboom/Kaplay) unless a strong case is made and approved (see "Decision Making" below). The game is simple enough that a hand-rolled loop keeps the bundle small and the code easy to read.
 - Zustand for cross-component game state (`status`, `score`, `bestScore`) — the same pattern LiveCode's Playground already uses for shared state
 - Framer Motion only for UI screen transitions (menu ↔ game-over fades/slides), never for in-canvas physics or sprite movement — that belongs to the game loop
+- `posthog-js` for product analytics, only through `src/lib/analytics.ts` (see "Analytics" below)
 - Vitest for unit tests on the **pure game logic** (collision detection, obstacle spawning, scoring, difficulty curve) — these must be testable without a canvas or a browser
 
 Do not introduce a physics engine, a new state library, a different animation library, or an audio library (e.g. Howler.js) unless there is a strong reason — ask first.
@@ -109,6 +110,7 @@ src/
     game/              mascot sprites (idle, run, jump, hit), obstacle sprites, background layers
   lib/
     storage.ts          localStorage get/set for best score
+    analytics.ts        PostHog init + one trackX() function per event
   constants/
     game.ts             gravity, jump force, base speed, speed-up rate, spawn interval range
 ```
@@ -141,9 +143,20 @@ Subscriptions: a component reads one value from the store with a selector (`useG
 
 ### Persistence
 
-Best score only, in `localStorage` under a single namespaced key (e.g. `livecode-game-bestscore`), read on mount and written whenever a run's score beats it. No accounts, no backend, no analytics beyond what LiveCode's existing PostHog setup already captures at the page level — matches LiveCode's current no-backend-for-this MVP approach.
+Best score only, in `localStorage` under a single namespaced key (e.g. `livecode-game-bestscore`), read on mount and written whenever a run's score beats it. No accounts, no backend — matches LiveCode's current no-backend-for-this MVP approach. Analytics is the PostHog events below, nothing more.
 
 All `localStorage` access goes through `src/lib/storage.ts`, which never throws: a missing, corrupted or blocked value reads as 0, and a failed write is ignored.
+
+### Analytics
+
+`posthog-js` (approved 2026-11-29), PostHog Cloud US (`https://us.i.posthog.com`). All PostHog code lives in `src/lib/analytics.ts`: one exported `trackX()` function per event, and no other file imports `posthog-js`. To add an event, add a function there.
+
+- The key comes from `VITE_POSTHOG_KEY` (see `.env.example`), never from source. Set it in the deployment's build environment for game.livecode.uz; Vite inlines it at build time, so a change needs a rebuild. Unset means analytics is off and Vite drops PostHog from the bundle.
+- `initAnalytics()` runs once in `main.tsx` and loads PostHog with a dynamic `import()`, so it is its own chunk and never delays the first screen. Events sent before it loads wait and go out in order.
+- Never throws, same as `storage.ts` and `sound.ts`: a missing key, an ad blocker or a failed load makes every call a silent no op.
+- Privacy defaults: page views plus our own events only. No session recording, heatmaps, click autocapture, surveys, or person profiles for anonymous players; Do Not Track is respected.
+- Events: `mode_available` (menu mount: `modes`, `desktop_gate` passed/failed), `game_start` and `game_over` (fired from the store's start/end actions, `mode` is `classic` | `syntax_rush`; `game_over` adds `score`, plus `wpm` and `accuracy` for Syntax Rush), `syntax_rush_blocked_click`, `result_image_downloaded` (`mode`, `score`; ready but not called, the result card does not exist yet). A run quit from the pause menu sends no `game_over`.
+- In dev, React StrictMode runs effects twice, so `mode_available` shows twice there. Production sends it once.
 
 ---
 

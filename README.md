@@ -73,6 +73,7 @@ The Game Over screen ignores input for its first 400 ms, so a jump you were stil
 | Game rendering  | Plain HTML5 Canvas + `requestAnimationFrame`, no game engine |
 | State           | [Zustand](https://zustand.docs.pmnd.rs)                   |
 | Sound           | Web Audio API, generated in code (no audio files, no library) |
+| Analytics       | [PostHog](https://posthog.com) (`posthog-js`, US cloud), loaded lazily, off when no key is set |
 | Tests           | [Vitest](https://vitest.dev)                              |
 | Lint            | [Oxlint](https://oxc.rs)                                  |
 
@@ -92,6 +93,15 @@ npm run dev
 ```
 
 Then open the local URL Vite prints (usually `http://localhost:5173`).
+
+### Analytics (optional)
+
+The game sends a few gameplay events to PostHog (US cloud). It only does this when the `VITE_POSTHOG_KEY` environment variable is set. Without it, analytics is off and PostHog is not even included in the build.
+
+- **Locally:** copy `.env.example` to `.env.local` and paste the project API key (the `phc_...` key from PostHog, Project settings). Usually you can leave it empty.
+- **In deployment (game.livecode.uz):** set `VITE_POSTHOG_KEY` in the hosting provider's environment variables for the build step. Vite bakes it in at build time, so you need to rebuild after changing it.
+
+Events: `mode_available`, `game_start`, `game_over`, `syntax_rush_blocked_click`, and `result_image_downloaded` (ready, but not wired yet: there is no result card so far). They all live in `src/lib/analytics.ts`. Session recording, heatmaps and click autocapture are off.
 
 ---
 
@@ -134,6 +144,7 @@ src/
   lib/
     storage.ts         Best score read/write in localStorage (never throws)
     sound.ts           Sound effects made with Web Audio
+    analytics.ts       PostHog events, one function per event (never throws)
   constants/game.ts    Every tuning value in one place
   components/          Shared UI: Button, ScoreBadge, inline SVG icons
   assets/              Mascot poses, obstacle sprites, background art
