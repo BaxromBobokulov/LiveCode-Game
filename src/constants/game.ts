@@ -285,3 +285,11 @@ export const WORD_CHAR_WIDTH = 11 * SCALE
 
 /** Space between the tile's edge and its first or last letter cell, in px. */
 export const WORD_TILE_PADDING = 6 * SCALE
+
+// --- Dashboard shell (spec 0004) ---
+
+/** Points per level in the Your Progress panel: 0 to 499 is Level 1, 500 to 999 is Level 2, and so on. */
+export const LEVEL_SIZE = 500
+
+/** How long each hero carousel slide stays before the next one, in ms, while rotation is running. */
+export const HERO_ROTATE_MS = 6000
