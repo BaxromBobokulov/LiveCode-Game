@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../../components/Button'
 import { PlayIcon } from '../../components/icons'
 import { ScoreBadge } from '../../components/ScoreBadge'
 import startMascot from '../../assets/start-mascot.webp'
+import { trackModeAvailable, trackSyntaxRushBlockedClick } from '../../lib/analytics'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
 import { SYNTAX_GATE_NOTE, useCanPlaySyntaxRush } from './useCanPlaySyntaxRush'
@@ -16,6 +18,13 @@ const SYNTAX_HINT = 'Type the letter, symbol or word on each bug. Esc pauses.'
  */
 export function MainMenu() {
   const canPlaySyntax = useCanPlaySyntaxRush()
+
+  // Once per visit to the menu, with the gate as it was when the menu opened.
+  // A later window resize does not send it again.
+  const gateOnOpen = useRef(canPlaySyntax)
+  useEffect(() => {
+    trackModeAvailable(gateOnOpen.current)
+  }, [])
 
   return (
     <ScreenFrame>
@@ -121,6 +130,7 @@ function SyntaxRushOption() {
         aria-disabled
         aria-describedby="syntax-rush-note"
         className="cursor-not-allowed opacity-50"
+        onClick={trackSyntaxRushBlockedClick}
       >
         <span aria-hidden className="font-mono font-bold text-accent">
           {'{;}'}

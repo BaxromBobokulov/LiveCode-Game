@@ -4,6 +4,7 @@ import { getBestScore, setBestScore } from '../lib/storage'
 import type { GameMode, TypingStats } from '../engine/types'
 import { getSyntaxBestScore, setSyntaxBestScore } from '../lib/storage'
 import { SYNTAX_LIVES } from '../constants/game'
+import { trackGameOver, trackGameStart } from '../lib/analytics'
 
 type GameStore = {
   status: GameStatus
@@ -44,7 +45,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   // Read once, when the store is created, so the menu shows it right away.
   bestScore: getBestScore(),
 
-  startGame: () => set({ status: 'playing', score: 0, mode: 'classic' }),
+  startGame: () => {
+    set({ status: 'playing', score: 0, mode: 'classic' })
+    trackGameStart('classic')
+  },
 
   setScore: (score) => set({ score }),
 
@@ -65,6 +69,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       score: finalScore,
       ...(isNewBest && { bestScore: finalScore }),
     })
+    trackGameOver('classic', finalScore)
   },
 
   resetToMenu: () => set({ status: 'menu', score: 0 }),
@@ -77,8 +82,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   lastStats: null,
 
   // One set call, so no render ever sees 'playing' together with the old mode.
-  startSyntaxGame: () =>
-    set({ status: 'playing', mode: 'syntax', score: 0, lives: SYNTAX_LIVES, combo: 0, lastStats: null }),
+  startSyntaxGame: () => {
+    set({ status: 'playing', mode: 'syntax', score: 0, lives: SYNTAX_LIVES, combo: 0, lastStats: null })
+    trackGameStart('syntax')
+  },
 
   setLives: (lives) => {
     if (get().lives !== lives) set({ lives })
@@ -97,5 +104,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       lastStats: stats,
       ...(isNewBest && { syntaxBestScore: finalScore }),
     })
+    trackGameOver('syntax', finalScore, stats)
   },
 }))
