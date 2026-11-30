@@ -1,4 +1,4 @@
-import { trackSyntaxRushBlockedClick } from '../../lib/analytics'
+import { trackSyntaxRushBlockedClick, trackWordRushBlockedClick } from '../../lib/analytics'
 import { useGameStore } from '../../store/gameStore'
 import { useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
 import { launchStateFor, type GameInfo, type LaunchState } from './games'
@@ -13,16 +13,20 @@ export function useGameLaunch(game: GameInfo): { state: LaunchState; launch: () 
   const canPlaySyntax = useCanPlaySyntaxRush()
   const startGame = useGameStore((state) => state.startGame)
   const startSyntaxGame = useGameStore((state) => state.startSyntaxGame)
+  const startWordGame = useGameStore((state) => state.startWordGame)
   const state = launchStateFor(game, canPlaySyntax)
 
   const launch = () => {
     if (state === 'soon') return
     if (state === 'gated') {
-      trackSyntaxRushBlockedClick()
+      // Each keyboard game has its own blocked click event (spec 0005, AC-2).
+      if (game.id === 'word-rush') trackWordRushBlockedClick()
+      else trackSyntaxRushBlockedClick()
       return
     }
     if (game.id === 'classic') startGame()
     else if (game.id === 'syntax') startSyntaxGame()
+    else if (game.id === 'word-rush') startWordGame()
   }
 
   return { state, launch }

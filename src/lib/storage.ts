@@ -1,3 +1,5 @@
+import type { TypingTotals } from '../engine/types'
+
 const BEST_SCORE_KEY = 'livecode-game-bestscore'
 
 /**
@@ -89,4 +91,69 @@ export function loadTotalScore(seed: number): number {
   if (saved !== null) return saved
   setTotalScore(seed)
   return seed
+}
+
+// --- Word Rush best WPM (spec 0005, AC-21) ---
+// Passages differ in length, so Word Rush keeps its best WPM, not a best score.
+
+const WORD_BEST_WPM_KEY = 'livecode-game-best-wpm-word'
+
+/** Reads the saved Word Rush best WPM. Same rules as getBestScore: never throws, bad values read as 0. */
+export function getWordBestWpm(): number {
+  try {
+    const stored = Number(localStorage.getItem(WORD_BEST_WPM_KEY))
+    return Number.isFinite(stored) && stored > 0 ? Math.floor(stored) : 0
+  } catch {
+    return 0
+  }
+}
+
+/** Saves the Word Rush best WPM. A failed save is ignored. */
+export function setWordBestWpm(wpm: number): void {
+  try {
+    localStorage.setItem(WORD_BEST_WPM_KEY, String(wpm))
+  } catch {
+    // Storage is full or blocked. The best stays in memory for this visit.
+  }
+}
+
+// --- Typing totals (spec 0005, AC-22) ---
+// Running sums behind Avg WPM and Avg Accuracy, Syntax Rush and Word Rush
+// together. One key, four numbers, so it never grows. Never seeded: no past
+// typing stats were ever saved.
+
+const TYPING_TOTALS_KEY = 'livecode-game-typing-totals'
+
+const ZERO_TOTALS: TypingTotals = { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 }
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+/**
+ * Reads the saved typing totals. Valid only when it is a JSON object whose
+ * four fields are all finite numbers of 0 or more; anything else (missing,
+ * not JSON, a missing or bad field, blocked storage) reads as all zeros.
+ * Extra fields are ignored. `seconds` may be a decimal.
+ */
+export function getTypingTotals(): TypingTotals {
+  try {
+    const raw = localStorage.getItem(TYPING_TOTALS_KEY)
+    if (raw === null) return ZERO_TOTALS
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return ZERO_TOTALS
+    const { wpmChars, seconds, correctKeys, totalKeys } = parsed as Record<string, unknown>
+    if (!isCount(wpmChars) || !isCount(seconds) || !isCount(correctKeys) || !isCount(totalKeys)) return ZERO_TOTALS
+    return { wpmChars, seconds, correctKeys, totalKeys }
+  } catch {
+    return ZERO_TOTALS
+  }
+}
+
+/** Saves the typing totals. A failed save is ignored. */
+export function setTypingTotals(totals: TypingTotals): void {
+  try {
+    const { wpmChars, seconds, correctKeys, totalKeys } = totals
+    localStorage.setItem(TYPING_TOTALS_KEY, JSON.stringify({ wpmChars, seconds, correctKeys, totalKeys }))
+  } catch {
+    // Storage is full or blocked. The totals stay in memory for this visit.
+  }
 }

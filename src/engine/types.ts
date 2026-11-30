@@ -38,8 +38,8 @@ export type Obstacle = {
 
 // --- Syntax Rush (spec 0002) ---
 
-/** Which game mode a run belongs to. */
-export type GameMode = 'classic' | 'syntax'
+/** Which game mode a run belongs to. `word` is Word Rush (spec 0005). */
+export type GameMode = 'classic' | 'syntax' | 'word'
 
 /** A Syntax Rush obstacle: a bug box carrying one character to type. */
 export type SymbolObstacle = Obstacle & {
@@ -86,3 +86,72 @@ export type KeyClass =
   | { kind: 'ignore' }
   | { kind: 'block' }
   | { kind: 'typed'; char: string; nonLatin: boolean }
+
+// --- Word Rush (spec 0005) and typing totals ---
+
+/**
+ * One finished typing run's share of the Your Progress averages, and also the
+ * shape of the running totals themselves (the sum of every run).
+ */
+export type TypingRun = {
+  /** Characters that count toward WPM (5 characters = 1 word). */
+  wpmChars: number
+  /** Active typing time in seconds, pauses excluded. May be a decimal. */
+  seconds: number
+  /** Key presses that matched. */
+  correctKeys: number
+  /** Every counted key press, right or wrong. */
+  totalKeys: number
+}
+
+/** The running totals behind Avg WPM and Avg Accuracy. Same fields as one run, summed. */
+export type TypingTotals = TypingRun
+
+/** The run state of a Word Rush passage while it is being typed. Never in the store. */
+export type WordRunState = {
+  /** What the player has typed so far. Never longer than the passage. */
+  typed: string
+  /** Typed key presses that matched the passage character at their position. */
+  correctKeys: number
+  /** Every typed key press. Backspace does not lower it. */
+  totalKeys: number
+}
+
+/**
+ * What a key press means in Word Rush (spec 0005, AC-11):
+ * typed (a character to place), backspace, deleteWord, block (prevented but
+ * not counted), or ignore (left alone).
+ */
+export type WordKeyClass =
+  | { kind: 'ignore' }
+  | { kind: 'block' }
+  | { kind: 'backspace' }
+  | { kind: 'deleteWord' }
+  | { kind: 'typed'; char: string; nonAscii: boolean }
+
+/** The KeyboardEvent fields Word Rush needs. Adds Shift to the Syntax Rush fields. */
+export type WordKeyInput = KeyInput & { shiftKey: boolean }
+
+/** What the Word Rush screen hands the store when a passage is finished. */
+export type WordRunSummary = {
+  passageId: string
+  /** Positions where the final typed text equals the passage. */
+  correctChars: number
+  correctKeys: number
+  totalKeys: number
+  /** Active seconds, pauses after the first key excluded. */
+  seconds: number
+}
+
+/** A finished Word Rush run, as the results screen and analytics show it. */
+export type WordResult = {
+  wpm: number
+  /** Whole percent. */
+  accuracy: number
+  seconds: number
+  points: number
+  /** The best WPM after this run. Equals `wpm` on a new best. */
+  bestWpm: number
+  isNewBest: boolean
+  passageId: string
+}

@@ -293,3 +293,21 @@ export const LEVEL_SIZE = 500
 
 /** How long each hero carousel slide stays before the next one, in ms, while rotation is running. */
 export const HERO_ROTATE_MS = 6000
+
+// --- Word Rush (spec 0005) ---
+
+/**
+ * Total Score points per character that is correct at the finish, rounded
+ * to the nearest whole point. A starting value, to retune from analytics:
+ * a 270 character passage gives about 108 points, close to other modes' runs.
+ */
+export const WORD_POINTS_PER_CHAR = 0.4
+
+/** Most lines of the passage shown at once. Longer passages scroll with the caret. */
+export const WORD_BOX_LINES = 5
+
+/** After this long with no key, in ms, the caret starts to blink. */
+export const WORD_CARET_IDLE_MS = 1000
+
+/** How long the "Switch to an English keyboard layout" hint stays, in ms. */
+export const WORD_HINT_MS = 3000

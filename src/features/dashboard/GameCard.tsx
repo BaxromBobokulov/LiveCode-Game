@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
 import { ArrowRightIcon, BoltIcon, KeyboardIcon, TargetIcon } from '../../components/icons'
 import { useGameStore } from '../../store/gameStore'
-import { SYNTAX_GATE_NOTE } from '../game/useCanPlaySyntaxRush'
+import { keyboardGateNote } from '../game/useCanPlaySyntaxRush'
 import { GAMES, type GameId, type GameInfo } from './games'
 import { useGameLaunch } from './useGameLaunch'
 
@@ -22,7 +22,10 @@ const LOOK: Record<GameId, { Icon: ComponentType<{ className?: string }>; tile: 
  */
 export function GameCard({ game }: { game: GameInfo }) {
   const { state, launch } = useGameLaunch(game)
-  const best = useGameStore((s) => (game.id === 'classic' ? s.bestScore : game.id === 'syntax' ? s.syntaxBestScore : 0))
+  // Word Rush keeps a best WPM instead of a best score: passages differ in length (spec 0005, AC-21).
+  const best = useGameStore((s) =>
+    game.id === 'classic' ? s.bestScore : game.id === 'syntax' ? s.syntaxBestScore : s.wordBestWpm,
+  )
   const look = LOOK[game.id]
   const titleId = useId()
   const taglineId = useId()
@@ -43,7 +46,8 @@ export function GameCard({ game }: { game: GameInfo }) {
   }
 
   const disabled = state !== 'ready'
-  const note = state === 'gated' ? SYNTAX_GATE_NOTE : state === 'soon' && showSoonNote ? `${game.title} is on its way.` : ''
+  const note =
+    state === 'gated' ? keyboardGateNote(game.title) : state === 'soon' && showSoonNote ? `${game.title} is on its way.` : ''
 
   return (
     <button
@@ -87,7 +91,8 @@ export function GameCard({ game }: { game: GameInfo }) {
         <span className="text-sm">
           {game.built && (
             <span className={`text-muted ${state === 'gated' ? 'opacity-50' : ''}`}>
-              Best <span className="font-bold text-gold tabular-nums">{best}</span>
+              Best <span className="font-bold text-gold tabular-nums">{game.id === 'word-rush' && best === 0 ? '–' : best}</span>
+              {game.id === 'word-rush' && ' WPM'}
             </span>
           )}
           <span id={noteId} aria-live="polite" className="block text-sm text-muted">

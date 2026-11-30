@@ -6,6 +6,12 @@ import { getSyntaxBestScore, setSyntaxBestScore } from '../lib/storage'
 import { SYNTAX_LIVES } from '../constants/game'
 import { trackGameOver, trackGameStart } from '../lib/analytics'
 import { loadTotalScore, setTotalScore } from '../lib/storage'
+import type { TypingRun, TypingTotals, WordResult, WordRunSummary } from '../engine/types'
+import { getTypingTotals, getWordBestWpm, setTypingTotals, setWordBestWpm } from '../lib/storage'
+import { trackWordGameOver } from '../lib/analytics'
+import { PASSAGES } from '../constants/passages'
+import { pickPassage, wordRushPoints, wordRushStats } from '../engine/wordRush'
+import { addTypingRun } from '../engine/progress'
 
 // Both best scores are read once, when the store is created. The total score
 // seed (spec 0004, AC-19) needs them before the store object exists.
@@ -17,6 +23,13 @@ function addToTotal(total: number, runScore: number): number {
   if (runScore <= 0) return total
   const next = total + runScore
   setTotalScore(next)
+  return next
+}
+
+/** Adds a finished typing run to the Your Progress totals and saves them (spec 0005, AC-23). */
+function addToTyping(totals: TypingTotals, run: TypingRun): TypingTotals {
+  const next = addTypingRun(totals, run)
+  setTypingTotals(next)
   return next
 }
 
@@ -50,11 +63,28 @@ type GameStore = {
   setLives: (lives: number) => void
   /** Updates the combo. Does nothing if unchanged, so mashing wrong keys at 0 notifies nobody. */
   setCombo: (combo: number) => void
-  endSyntaxGame: (finalScore: number, stats: TypingStats) => void
+  /**
+   * Ends a Syntax Rush run. `run` is its share of the typing totals (spec
+   * 0005, AC-23), or null when no key was counted, which adds nothing.
+   */
+  endSyntaxGame: (finalScore: number, stats: TypingStats, run: TypingRun | null) => void
 
   // --- Dashboard progress (spec 0004) ---
-  /** Every finished run's score added up, both modes. Grows only at Game Over; a quit run adds nothing. */
+  /** Every finished run's score added up, all modes. Grows only at Game Over; a quit run adds nothing. */
   totalScore: number
+
+  // --- Word Rush (spec 0005) ---
+  /** The passage of the current run, or of the last one. Drives the no repeat rule. */
+  passageId: string | null
+  wordBestWpm: number
+  /** The last finished Word Rush run, for the results screen. */
+  lastWordResult: WordResult | null
+  /** Running typing sums behind Avg WPM and Avg Accuracy, Syntax Rush and Word Rush together. */
+  typingTotals: TypingTotals
+  /** Starts a run on a new passage, never the one just before. */
+  startWordGame: () => void
+  /** Ends a Word Rush run: stats, points, best WPM and typing totals. Called once per passage. */
+  endWordGame: (summary: WordRunSummary) => void
 }
 
 export const useGameStore = create<GameStore>()((set, get) => ({
@@ -114,7 +144,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (get().combo !== combo) set({ combo })
   },
 
-  endSyntaxGame: (finalScore, stats) => {
+  endSyntaxGame: (finalScore, stats, run) => {
     const isNewBest = finalScore > get().syntaxBestScore
     if (isNewBest) setSyntaxBestScore(finalScore)
     set({
@@ -123,6 +153,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       lastStats: stats,
       totalScore: addToTotal(get().totalScore, finalScore),
       ...(isNewBest && { syntaxBestScore: finalScore }),
+      ...(run && { typingTotals: addToTyping(get().typingTotals, run) }),
     })
     trackGameOver('syntax', finalScore, stats)
   },
@@ -131,4 +162,46 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   // First visit after this shipped: start from both best scores, saved once.
   // Every later visit reads the saved total and ignores this seed.
   totalScore: loadTotalScore(initialBestScore + initialSyntaxBestScore),
+
+  // --- Word Rush (spec 0005) ---
+  passageId: null,
+  wordBestWpm: getWordBestWpm(),
+  lastWordResult: null,
+  // Read once, never seeded: existing players start from zeros and see "–".
+  typingTotals: getTypingTotals(),
+
+  // One set call, so no render ever sees 'playing' together with the old mode or passage.
+  startWordGame: () => {
+    const passage = pickPassage(PASSAGES, get().passageId)
+    set({ status: 'playing', mode: 'word', score: 0, passageId: passage.id, lastWordResult: null })
+    trackGameStart('word')
+  },
+
+  endWordGame: (summary) => {
+    // A second call for the same run (it can only come from a bug) must not add the points twice.
+    if (get().status !== 'playing' || get().mode !== 'word') return
+    const { correctChars, correctKeys, totalKeys, seconds, passageId } = summary
+    const { wpm, accuracy } = wordRushStats(correctChars, correctKeys, totalKeys, seconds)
+    const points = wordRushPoints(correctChars)
+    const isNewBest = wpm > get().wordBestWpm
+    if (isNewBest) setWordBestWpm(wpm)
+    const result: WordResult = {
+      wpm,
+      accuracy,
+      seconds,
+      points,
+      bestWpm: Math.max(wpm, get().wordBestWpm),
+      isNewBest,
+      passageId,
+    }
+    set({
+      status: 'gameover',
+      score: points,
+      lastWordResult: result,
+      totalScore: addToTotal(get().totalScore, points),
+      typingTotals: addToTyping(get().typingTotals, { wpmChars: correctChars, seconds, correctKeys, totalKeys }),
+      ...(isNewBest && { wordBestWpm: wpm }),
+    })
+    trackWordGameOver(result)
+  },
 }))

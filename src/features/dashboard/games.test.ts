@@ -20,8 +20,9 @@ describe('launchStateFor (spec 0004, AC-10 and AC-14)', () => {
     expect(launchStateFor(byId('syntax'), false)).toBe('gated')
   })
 
-  it('Word Rush is coming soon, gate or not', () => {
-    expect(launchStateFor(byId('word-rush'), true)).toBe('soon')
-    expect(launchStateFor(byId('word-rush'), false)).toBe('soon')
+  // Rewritten by spec 0005 (AC-1, AC-2, AC-26): Word Rush is built and shares the keyboard gate.
+  it('Word Rush is ready only where the keyboard gate passes', () => {
+    expect(launchStateFor(byId('word-rush'), true)).toBe('ready')
+    expect(launchStateFor(byId('word-rush'), false)).toBe('gated')
   })
 })

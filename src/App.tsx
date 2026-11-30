@@ -6,30 +6,34 @@ import { useGameStore } from './store/gameStore'
 import { SyntaxRushCanvas } from './features/game/SyntaxRushCanvas'
 import { SyntaxRushGameOver } from './features/game/SyntaxRushGameOver'
 import { SyntaxRushHud } from './features/game/SyntaxRushHud'
+import { WordRushScreen } from './features/game/WordRushScreen'
+import { WordRushResults } from './features/game/WordRushResults'
 
 function App() {
   // Only the status is read here, so score updates never re-render the app.
   const status = useGameStore((state) => state.status)
   const inRun = status === 'playing' || status === 'paused'
-  // Which mode's screens to show (spec 0002). Only read during a run or on game over.
+  // Which mode's screens to show (specs 0002, 0005). Only read during a run or on game over.
+  // Checked three ways, so Word Rush never mounts a Classic or Syntax Rush screen.
   const mode = useGameStore((state) => state.mode)
-  const isSyntax = mode === 'syntax'
 
   return (
     <main className="h-full bg-canvas font-sans text-ink">
       {status === 'menu' && <DashboardShell />}
-      {inRun && (
+      {inRun && mode === 'word' && <WordRushScreen />}
+      {inRun && mode !== 'word' && (
         // The run fills the whole viewport. The game world is drawn at SCALE
         // (constants/game.ts), so it reads well on a large screen.
         <div className="relative h-full">
-          {!isSyntax && <GameCanvas />}
-          {!isSyntax && <Hud />}
-          {isSyntax && <SyntaxRushCanvas />}
-          {isSyntax && <SyntaxRushHud />}
+          {mode === 'classic' && <GameCanvas />}
+          {mode === 'classic' && <Hud />}
+          {mode === 'syntax' && <SyntaxRushCanvas />}
+          {mode === 'syntax' && <SyntaxRushHud />}
         </div>
       )}
-      {status === 'gameover' && !isSyntax && <GameOverScreen />}
-      {status === 'gameover' && isSyntax && <SyntaxRushGameOver />}
+      {status === 'gameover' && mode === 'classic' && <GameOverScreen />}
+      {status === 'gameover' && mode === 'syntax' && <SyntaxRushGameOver />}
+      {status === 'gameover' && mode === 'word' && <WordRushResults />}
     </main>
   )
 }

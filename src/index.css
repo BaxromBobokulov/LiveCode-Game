@@ -16,6 +16,14 @@
   --color-danger: #ef4444; /* Syntax Rush: wrong key flash, lost lives */
   --color-violet: #8b5cf6; /* dashboard: Syntax Rush card tint */
   --color-teal: #14b8a6; /* dashboard: Word Rush card tint */
+
+  /* Word Rush: the typing caret blinks once a second while you are idle (spec 0005, AC-8). */
+  --animate-caret: caret-blink 1s steps(1) infinite;
+  @keyframes caret-blink {
+    50% {
+      opacity: 0;
+    }
+  }
 }
 
 html,

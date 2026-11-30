@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBestScore, setBestScore } from './storage'
 import { getSyntaxBestScore, setSyntaxBestScore } from './storage'
 import { getTotalScore, loadTotalScore, setTotalScore } from './storage'
+import { getTypingTotals, getWordBestWpm, setTypingTotals, setWordBestWpm } from './storage'
 
 const KEY = 'livecode-game-bestscore'
 
@@ -170,5 +171,93 @@ describe('total score storage (spec 0004, AC-18 and AC-19)', () => {
     expect(loadTotalScore(450)).toBe(450)
     expect(loadTotalScore(999)).toBe(450)
     expect(data.get(TOTAL_KEY)).toBe('450')
+  })
+})
+
+describe('Word Rush best WPM storage (spec 0005, AC-21)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads 0 when nothing is saved or the value is corrupted', () => {
+    stubStorage()
+    expect(getWordBestWpm()).toBe(0)
+    stubStorage({ 'livecode-game-best-wpm-word': 'abc' })
+    expect(getWordBestWpm()).toBe(0)
+    stubStorage({ 'livecode-game-best-wpm-word': '-4' })
+    expect(getWordBestWpm()).toBe(0)
+  })
+
+  it('saves and reads its own key only', () => {
+    const data = stubStorage()
+    setWordBestWpm(42)
+    expect(getWordBestWpm()).toBe(42)
+    expect([...data.keys()]).toEqual(['livecode-game-best-wpm-word'])
+  })
+
+  it('never throws when storage is blocked', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+    })
+    expect(getWordBestWpm()).toBe(0)
+    expect(() => setWordBestWpm(10)).not.toThrow()
+  })
+})
+
+describe('typing totals storage (spec 0005, AC-22)', () => {
+  const TOTALS_KEY = 'livecode-game-typing-totals'
+  const ZERO = { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads zeros when nothing is saved', () => {
+    stubStorage()
+    expect(getTypingTotals()).toEqual(ZERO)
+  })
+
+  it('reads back what was saved, decimal seconds included', () => {
+    const data = stubStorage()
+    setTypingTotals({ wpmChars: 120, seconds: 31.75, correctKeys: 125, totalKeys: 130 })
+    expect(getTypingTotals()).toEqual({ wpmChars: 120, seconds: 31.75, correctKeys: 125, totalKeys: 130 })
+    expect([...data.keys()]).toEqual([TOTALS_KEY])
+  })
+
+  it.each([
+    ['not JSON', 'abc'],
+    ['a number', '5'],
+    ['null', 'null'],
+    ['a negative field', '{"wpmChars":1,"seconds":-1,"correctKeys":1,"totalKeys":1}'],
+    ['a missing field', '{"wpmChars":1,"seconds":1,"correctKeys":1}'],
+    ['a string field', '{"wpmChars":"1","seconds":1,"correctKeys":1,"totalKeys":1}'],
+  ])('reads zeros for %s', (_label, raw) => {
+    stubStorage({ [TOTALS_KEY]: raw })
+    expect(getTypingTotals()).toEqual(ZERO)
+  })
+
+  it('ignores extra fields', () => {
+    stubStorage({ [TOTALS_KEY]: '{"wpmChars":5,"seconds":2,"correctKeys":6,"totalKeys":7,"extra":true}' })
+    expect(getTypingTotals()).toEqual({ wpmChars: 5, seconds: 2, correctKeys: 6, totalKeys: 7 })
+  })
+
+  it('reads zeros instead of throwing when storage is blocked or missing, and ignores a failed write', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+    })
+    expect(getTypingTotals()).toEqual(ZERO)
+    expect(() => setTypingTotals(ZERO)).not.toThrow()
+    vi.stubGlobal('localStorage', undefined)
+    expect(getTypingTotals()).toEqual(ZERO)
   })
 })

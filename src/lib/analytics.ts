@@ -4,13 +4,14 @@
 // a blocked network, or an ad blocker, every call is a silent no op.
 
 import type { PostHog } from 'posthog-js'
-import type { GameMode, TypingStats } from '../engine/types'
+import type { GameMode, TypingStats, WordResult } from '../engine/types'
 
 const POSTHOG_HOST = 'https://us.i.posthog.com'
 
-/** The mode names sent to PostHog. The store says 'syntax'; reports read better as 'syntax_rush'. */
-type AnalyticsMode = 'classic' | 'syntax_rush'
-const modeName = (mode: GameMode): AnalyticsMode => (mode === 'syntax' ? 'syntax_rush' : 'classic')
+/** The mode names sent to PostHog. The store says 'syntax' and 'word'; reports read better as 'syntax_rush' and 'word_rush'. */
+type AnalyticsMode = 'classic' | 'syntax_rush' | 'word_rush'
+const MODE_NAMES: Record<GameMode, AnalyticsMode> = { classic: 'classic', syntax: 'syntax_rush', word: 'word_rush' }
+const modeName = (mode: GameMode): AnalyticsMode => MODE_NAMES[mode]
 
 /**
  * Resolves to the ready PostHog client, or null when analytics is off or
@@ -68,9 +69,12 @@ function track(event: string, properties: Record<string, unknown>): void {
 
 // --- The events ---
 
-/** The main menu rendered. `syntaxGatePassed` is the desktop keyboard gate (spec 0002, AC-2). */
+/**
+ * The main menu rendered. `syntaxGatePassed` is the desktop keyboard gate
+ * (spec 0002, AC-2), which both typing modes share (spec 0005, AC-25).
+ */
 export function trackModeAvailable(syntaxGatePassed: boolean): void {
-  const modes: AnalyticsMode[] = syntaxGatePassed ? ['classic', 'syntax_rush'] : ['classic']
+  const modes: AnalyticsMode[] = syntaxGatePassed ? ['classic', 'syntax_rush', 'word_rush'] : ['classic']
   track('mode_available', { modes, desktop_gate: syntaxGatePassed ? 'passed' : 'failed' })
 }
 
@@ -88,9 +92,26 @@ export function trackGameOver(mode: GameMode, score: number, stats?: TypingStats
   })
 }
 
+/** A finished Word Rush passage (spec 0005, AC-25). A run quit from the pause menu sends nothing. */
+export function trackWordGameOver(result: WordResult): void {
+  track('game_over', {
+    mode: modeName('word'),
+    score: result.points,
+    wpm: result.wpm,
+    accuracy: result.accuracy,
+    seconds: Math.floor(result.seconds),
+    passage_id: result.passageId,
+  })
+}
+
 /** The player clicked or tapped the disabled Syntax Rush button on a device that fails the gate. */
 export function trackSyntaxRushBlockedClick(): void {
   track('syntax_rush_blocked_click', {})
+}
+
+/** The same, for the disabled Word Rush button (spec 0005, AC-2). */
+export function trackWordRushBlockedClick(): void {
+  track('word_rush_blocked_click', {})
 }
 
 /** The result card PNG download started. Not called yet: the result card does not exist so far. */
