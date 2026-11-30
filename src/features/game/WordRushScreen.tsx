@@ -17,6 +17,7 @@ import {
   EMPTY_RUN,
   isFinished,
   NEW_CLOCK,
+  passageScrollTarget,
   pauseClock,
   resumeClock,
   startClock,
@@ -201,16 +202,18 @@ const Passage = memo(function Passage({
   const [wordStart, wordEnd] = currentWordRange(text, caret)
 
   // Keep the caret's line in view: when it would leave the box, scroll so it
-  // becomes the second visible line (the first line stays as context).
+  // becomes the second visible line (the first line stays as context). The
+  // line height is the real line box (font size x LINE_HEIGHT_EM, 51 px at
+  // 30 px text), not one character's height, so scrolling always moves whole
+  // lines and never leaves a line cut in half.
   useLayoutEffect(() => {
     const box = boxRef.current
     const caretEl = caretRef.current
     if (!box || !caretEl) return
-    const lineHeight = caretEl.offsetHeight
-    const top = caretEl.offsetTop
-    const outOfView = top < box.scrollTop || top + lineHeight > box.scrollTop + box.clientHeight
-    if (outOfView) {
-      box.scrollTo({ top: Math.max(0, top - lineHeight), behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+    const lineHeight = parseFloat(getComputedStyle(box).fontSize) * LINE_HEIGHT_EM
+    const target = passageScrollTarget(caretEl.offsetTop, caretEl.offsetHeight, lineHeight, box.scrollTop, box.clientHeight)
+    if (target !== null && typeof box.scrollTo === 'function') {
+      box.scrollTo({ top: target, behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
     }
   }, [caret])
 
