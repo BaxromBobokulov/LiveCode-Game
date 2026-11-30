@@ -54,7 +54,7 @@ export function GameOverScreen() {
         {/* No real LiveCode integration yet, so this returns to our own menu. */}
         <Button variant="secondary" onClick={() => inputReady && resetToMenu()}>
           <ArrowLeftIcon className="size-4" />
-          Back to LiveCode
+          Back to Menu
         </Button>
       </div>
     </ScreenFrame>

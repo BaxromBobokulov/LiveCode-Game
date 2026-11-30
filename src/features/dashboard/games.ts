@@ -1,6 +1,7 @@
 import bugObstacle from '../../assets/bug-obstacle.webp'
 import classicRunnerHero from '../../assets/game/classic-runner-hero.webp'
 import syntaxRushHero from '../../assets/game/syntax-rush-hero.webp'
+import wordRushHero from '../../assets/game/word-rush-hero.webp'
 import startMascot from '../../assets/start-mascot.webp'
 
 /**
@@ -58,9 +59,10 @@ export const GAMES: readonly GameInfo[] = [
     id: 'word-rush',
     title: 'Word Rush',
     category: 'Typing Games',
-    tagline: 'Type words before time runs out!',
+    tagline: 'Type the whole passage. No timer, no lives, just you and the keys.',
     art: startMascot,
-    built: false,
+    background: wordRushHero,
+    built: true,
     needsKeyboard: true,
   },
 ]

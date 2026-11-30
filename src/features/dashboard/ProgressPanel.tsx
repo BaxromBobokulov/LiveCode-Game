@@ -1,7 +1,34 @@
 import { LEVEL_SIZE } from '../../constants/game'
 import { ChartIcon, StarIcon } from '../../components/icons'
-import { levelFor, levelProgress } from '../../engine/progress'
+import { averageAccuracy, averageWpm, levelFor, levelProgress } from '../../engine/progress'
 import { useGameStore } from '../../store/gameStore'
+
+/**
+ * Avg WPM and Avg Accuracy (spec 0005, AC-24), from Syntax Rush and Word
+ * Rush runs together. Shows "–" until there is something to average:
+ * typing stats were never saved before this, so everyone starts empty.
+ */
+function TypingAverages() {
+  const totals = useGameStore((state) => state.typingTotals)
+  const wpm = averageWpm(totals)
+  const accuracy = averageAccuracy(totals)
+
+  return (
+    <div className="mt-6">
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-line bg-canvas/60 px-4 py-3">
+          <dt className="text-xs font-medium text-muted">Avg WPM</dt>
+          <dd className="mt-1 text-2xl font-bold text-ink tabular-nums">{wpm ?? '–'}</dd>
+        </div>
+        <div className="rounded-2xl border border-line bg-canvas/60 px-4 py-3">
+          <dt className="text-xs font-medium text-muted">Avg Accuracy</dt>
+          <dd className="mt-1 text-2xl font-bold text-ink tabular-nums">{accuracy === null ? '–' : `${accuracy}%`}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-xs text-muted">From Syntax Rush and Word Rush</p>
+    </div>
+  )
+}
 
 /**
  * Your Progress (spec 0004, AC-20): the device's total score across all
@@ -21,6 +48,8 @@ export function ProgressPanel() {
 
       <p className="mt-6 text-5xl leading-none font-extrabold text-ink tabular-nums">{total}</p>
       <p className="mt-2 text-sm text-muted">Total Score</p>
+
+      <TypingAverages />
 
       <div className="mt-auto pt-8">
         <p className="flex items-center gap-2 text-xl font-bold text-ink">

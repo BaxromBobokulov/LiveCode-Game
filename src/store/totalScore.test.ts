@@ -132,7 +132,7 @@ describe('total score growth (spec 0004, AC-17)', () => {
     store.getState().startGame()
     store.getState().endGame(120)
     store.getState().startSyntaxGame()
-    store.getState().endSyntaxGame(80, STATS)
+    store.getState().endSyntaxGame(80, STATS, null)
 
     expect(store.getState().totalScore).toBe(200)
     expect(data.get(TOTAL_KEY)).toBe('200')

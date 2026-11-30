@@ -30,5 +30,10 @@ export function useCanPlaySyntaxRush(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
 
+/** The note shown next to a keyboard game's button the gate has disabled (spec 0005, AC-2). */
+export function keyboardGateNote(title: string): string {
+  return `${title} needs a keyboard. Try it on a computer.`
+}
+
 /** The note shown next to a Syntax Rush button the gate has disabled. */
-export const SYNTAX_GATE_NOTE = 'Syntax Rush needs a keyboard. Try it on a computer.'
+export const SYNTAX_GATE_NOTE = keyboardGateNote('Syntax Rush')

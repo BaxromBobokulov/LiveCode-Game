@@ -301,7 +301,7 @@ describe('gameStore Syntax Rush (spec 0002)', () => {
 
   it('startGame() after a Syntax Rush run switches back to classic', () => {
     useGameStore.getState().startSyntaxGame()
-    useGameStore.getState().endSyntaxGame(30, stats)
+    useGameStore.getState().endSyntaxGame(30, stats, null)
 
     useGameStore.getState().startGame()
 
@@ -329,7 +329,7 @@ describe('gameStore Syntax Rush (spec 0002)', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem })
     useGameStore.getState().startSyntaxGame()
 
-    useGameStore.getState().endSyntaxGame(120, stats)
+    useGameStore.getState().endSyntaxGame(120, stats, null)
     expect(useGameStore.getState()).toMatchObject({
       status: 'gameover',
       score: 120,
@@ -338,7 +338,7 @@ describe('gameStore Syntax Rush (spec 0002)', () => {
     })
     expect(writesTo(setItem, SYNTAX_KEY)).toEqual(['120'])
 
-    useGameStore.getState().endSyntaxGame(50, stats)
+    useGameStore.getState().endSyntaxGame(50, stats, null)
     expect(useGameStore.getState().syntaxBestScore).toBe(120)
     expect(writesTo(setItem, SYNTAX_KEY)).toEqual(['120'])
   })
@@ -347,7 +347,7 @@ describe('gameStore Syntax Rush (spec 0002)', () => {
     const setItem = vi.fn()
     vi.stubGlobal('localStorage', { getItem: () => null, setItem })
 
-    useGameStore.getState().endSyntaxGame(500, stats)
+    useGameStore.getState().endSyntaxGame(500, stats, null)
 
     expect(useGameStore.getState().bestScore).toBe(0)
     expect(setItem).not.toHaveBeenCalledWith(CLASSIC_KEY, expect.anything())

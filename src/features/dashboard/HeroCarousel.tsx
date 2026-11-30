@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, t
 import { Button } from '../../components/Button'
 import { ChevronLeftIcon, ChevronRightIcon, GamepadIcon, PlayIcon } from '../../components/icons'
 import { HERO_ROTATE_MS } from '../../constants/game'
-import { SYNTAX_GATE_NOTE, useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
+import { keyboardGateNote, useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
 import { GAMES } from './games'
 import { useGameLaunch } from './useGameLaunch'
 
@@ -178,7 +178,7 @@ export function HeroCarousel() {
           </div>
           {state === 'gated' && (
             <p id="hero-gate-note" className="text-sm text-muted">
-              {SYNTAX_GATE_NOTE}
+              {keyboardGateNote(game.title)}
             </p>
           )}
         </div>

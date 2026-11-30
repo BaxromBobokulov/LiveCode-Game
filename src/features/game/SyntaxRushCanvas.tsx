@@ -402,7 +402,10 @@ export function SyntaxRushCanvas() {
         combo = 0
         if (lives === 0) {
           running = false
-          useGameStore.getState().endSyntaxGame(score, typingStats(correctKeys, wrongKeys, activeTime))
+          // Its share of the Your Progress typing totals (spec 0005, AC-23). No counted key adds nothing.
+          const counted = correctKeys + wrongKeys
+          const run = counted === 0 ? null : { wpmChars: correctKeys, seconds: activeTime, correctKeys, totalKeys: counted }
+          useGameStore.getState().endSyntaxGame(score, typingStats(correctKeys, wrongKeys, activeTime), run)
           return
         }
         const store = useGameStore.getState()
