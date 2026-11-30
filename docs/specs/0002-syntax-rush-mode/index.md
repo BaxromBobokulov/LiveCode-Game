@@ -4,6 +4,7 @@
 **Status**: Accepted
 **Amended by**: [0003](../0003-syntax-rush-word-obstacles/index.md) (word obstacles; Accepted, built)
 **Amended by**: [0004](../0004-dashboard-shell/index.md) (dashboard shell: the menu's Play button swap in AC-1 now lives in the hero carousel's first slide and autofocused Play Now; the AC-2 gate is unchanged)
+**Amended by**: [0005](../0005-word-rush-mode/index.md) (AC-23: Syntax Rush runs now add their typing counts to the shared typing totals behind Avg WPM and Avg Accuracy; per run WPM and accuracy are still not stored)
 **Amended**: 2026-11-19, Play button swap (AC-1, the menu notes, value sourcing, build plan task 12; reasoning in rationale.md, H)
 **Amended**: 2026-11-19, difficulty retune in commit a07971b (AC-7 visible time, the constants list, the visible time invariant; reasoning in rationale.md, I)
 

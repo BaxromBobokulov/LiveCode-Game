@@ -4,6 +4,7 @@
 **Status**: In Progress
 **Amends**: [0002](../0002-syntax-rush-mode/index.md) AC-1 (the menu's Play button swap moves into the hero carousel, see AC-9 here). The AC-2 keyboard gate is kept as is.
 **Amended**: 2026-11-30, picture backgrounds on hero slides and game cards (AC-8, AC-13, AC-14, new AC-24 and AC-25), the carousel pause button removed (AC-11, AC-12), the AC-23 test rule matched to what was built; reasoning in rationale.md, "Amendment 2026-11-30"
+**Amended by**: [0005](../0005-word-rush-mode/index.md) (Word Rush is built and keyboard gated: AC-8, AC-10, AC-13, AC-14; Your Progress gains Avg WPM and Avg Accuracy: AC-20; new `word_rush` analytics mode and event: AC-22)
 
 ## Summary
 
