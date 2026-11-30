@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { ArrowRightIcon, ChartIcon, GamepadIcon, GearIcon, HomeIcon, InfoIcon } from '../../components/icons'
 import trophy from '../../assets/trophy.png'
+import settingsBg from '../../assets/game/settings-bg.webp'
 import { trackModeAvailable } from '../../lib/analytics'
 import { useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
+import { AboutView } from './AboutView'
+import { SettingsView } from './SettingsView'
 import { ComingSoonView, GamesView, HomeView } from './views'
 
 /**
@@ -16,8 +19,8 @@ const NAV: { id: View; label: string; Icon: ComponentType<{ className?: string }
   { id: 'home', label: 'Home', Icon: HomeIcon, soon: false },
   { id: 'games', label: 'Games', Icon: GamepadIcon, soon: false },
   { id: 'stats', label: 'Stats', Icon: ChartIcon, soon: true },
-  { id: 'settings', label: 'Settings', Icon: GearIcon, soon: true },
-  { id: 'about', label: 'About', Icon: InfoIcon, soon: true },
+  { id: 'settings', label: 'Settings', Icon: GearIcon, soon: false },
+  { id: 'about', label: 'About', Icon: InfoIcon, soon: false },
 ]
 
 export function DashboardShell() {
@@ -29,6 +32,12 @@ export function DashboardShell() {
   useEffect(() => {
     trackModeAvailable(gateOnOpen.current)
   }, [])
+
+  // Every view shares one scroll area, so a new view starts at its top.
+  const scrollArea = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    scrollArea.current?.scrollTo({ top: 0 })
+  }, [view])
 
   const current = NAV.find((item) => item.id === view)!
 
@@ -73,7 +82,17 @@ export function DashboardShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative isolate flex min-w-0 flex-1 flex-col">
+        {/* Settings has a full page picture behind its content; it stays put while the page scrolls.
+            The canvas overlay keeps text and cards readable. */}
+        {view === 'settings' && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            {/* Blurred into a soft glow (scaled up a little so the blur's faded edges stay off screen). */}
+            <img src={settingsBg} alt="" className="size-full scale-105 object-cover blur-[6px]" />
+            <div className="absolute inset-0 bg-canvas/70" />
+          </div>
+        )}
+
         {/* Top bar, below lg. */}
         <header className="flex items-center border-b border-line px-5 py-4 lg:hidden">
           <Logo />
@@ -82,10 +101,14 @@ export function DashboardShell() {
         {/* The page title for screen readers; each view has its own visible heading. */}
         <h1 className="sr-only">LiveCode Runner, {current.label}</h1>
 
-        <div className="flex-1 overflow-y-auto px-4 pt-6 pb-28 sm:px-8 lg:pb-10">
+        {/* `relative` keeps absolute children (like `sr-only` labels) inside this scroll
+            area. Without it they escape to the page and stretch it past the content. */}
+        <div ref={scrollArea} className="relative flex-1 overflow-y-auto px-4 pt-6 pb-28 sm:px-8 lg:pb-10">
           <div className="mx-auto max-w-7xl">
             {view === 'home' && <HomeView onViewAll={() => setView('games')} />}
             {view === 'games' && <GamesView />}
+            {view === 'settings' && <SettingsView />}
+            {view === 'about' && <AboutView onGoHome={() => setView('home')} />}
             {current.soon && <ComingSoonView title={current.label} onBack={() => setView('home')} />}
           </div>
         </div>
@@ -123,11 +146,11 @@ export function DashboardShell() {
 
 function Logo() {
   return (
-    <p className="flex items-center gap-2 text-lg font-semibold text-ink">
+    <p className="flex items-center gap-1 text-lg font-semibold text-ink">
       <span aria-hidden className="font-mono font-bold text-accent">
         {'</>'}
       </span>
-      TypeCode
+      LiveCode Games
     </p>
   )
 }

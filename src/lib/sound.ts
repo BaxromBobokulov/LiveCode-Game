@@ -2,6 +2,8 @@
 // Like storage.ts, nothing here ever throws. If the browser has no Web Audio
 // (or blocks it), every call is a silent no op.
 
+import { getSoundOn, setSoundOn } from './storage'
+
 /** The pitch of the first blip in a streak: E5, bright but not shrill. */
 export const BLIP_BASE_HZ = 660
 /** Each extra combo step raises the pitch by one semitone... */
@@ -27,6 +29,21 @@ export function blipFrequency(combo: number): number {
   return BLIP_BASE_HZ * 2 ** (steps / 12)
 }
 
+// The Settings sound toggle. Read once on load (defaults to on), changed only
+// through setSoundEnabled, which also saves it.
+let soundEnabled = getSoundOn()
+
+/** Whether blips play. Settings reads this to show the toggle's state. */
+export function isSoundEnabled(): boolean {
+  return soundEnabled
+}
+
+/** Turns blips on or off and saves the choice. Never throws. */
+export function setSoundEnabled(on: boolean): void {
+  soundEnabled = on
+  setSoundOn(on)
+}
+
 let audioContext: AudioContext | null = null
 
 /**
@@ -46,6 +63,8 @@ const getContext = (): AudioContext | null => {
 
 /** A short square wave "blip" for a destroyed bug or word. Higher with the combo. */
 export function playBlip(combo: number): void {
+  // Muted: return before creating the AudioContext, so a muted player never starts one.
+  if (!soundEnabled) return
   const context = getContext()
   if (!context) return
   try {

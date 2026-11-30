@@ -18,7 +18,7 @@ LiveCode Game is a lightweight 2D endless-runner mini-game that lives inside the
 - The game speeds up gradually the longer the run lasts (simple difficulty curve).
 - Score = distance survived. A **best score** is kept locally per device (no backend, no accounts — matches LiveCode's own MVP philosophy).
 
-Three screens: **Main Menu** (title, mascot idle pose, Play button, high score), **Gameplay** (canvas with HUD showing current/best score, pause button), **Game Over** (final score, best score, Play Again / Back to LiveCode).
+A dashboard shell (Home, Games, Stats [soon], Settings, About) replaces the old three screen Main Menu flow. A run still goes through **Gameplay** (canvas with HUD showing current/best score, pause button) and **Game Over** (final score, best score, Play Again / Back to Menu).
 
 This is a reward/fun feature, not a teaching tool in itself — favor charm and smoothness over mechanical depth. Do not try to tie gameplay literally to real code concepts; the "coding" theme is purely visual/thematic dressing on a classic runner.
 
@@ -94,10 +94,14 @@ src/
   components/        shared, generic UI (Button, ScoreBadge, Modal)
   features/
     game/
-      MainMenu.tsx
       GameCanvas.tsx      owns the canvas element + the rAF loop
       Hud.tsx             score / best / pause overlay (DOM, over the canvas)
       GameOverScreen.tsx
+    dashboard/
+      DashboardShell.tsx  sidebar / bottom tab bar + `view` state; its scroll area must stay `relative`
+      views.tsx           Home, Games, Coming Soon (Stats)
+      AboutView.tsx       About: hero, features, mission, links
+      SettingsView.tsx    sound toggle + Reset Progress (with confirm step)
   engine/             pure game logic — no DOM, no React, fully unit-testable
     types.ts          Entity, GameState, Obstacle, etc.
     physics.ts         gravity, jump, ground collision
@@ -111,9 +115,12 @@ src/
   lib/
     storage.ts          localStorage get/set for best score
     analytics.ts        PostHog init + one trackX() function per event
+    sound.ts            Web Audio blip; skips playback when the Settings sound toggle is off
   constants/
     game.ts             gravity, jump force, base speed, speed-up rate, spawn interval range
 ```
+
+Dashboard scroll area: the main scroll container in `DashboardShell.tsx` must keep `position: relative`. Without it, absolute children (every `sr-only` label) escape to the page, stretch it past the content and add a second scrollbar on phones.
 
 ### src/engine/
 
@@ -130,6 +137,7 @@ Randomness: an engine function that needs a random number takes a `random: () =>
 Create a component only when it's reused (`Button`, `ScoreBadge`) or represents a clear, nameable UI concept. Don't extract one-off pieces of a single screen too early — when unsure, ask.
 
 Design tokens: colors and the font are defined once in the `@theme` block of `src/index.css` (`canvas`, `surface`, `line`, `ink`, `muted`, `accent`, `accent-strong`, `gold`). Use them through Tailwind classes (`bg-canvas`, `text-accent`) instead of hardcoded hex values. Canvas drawing can't use classes, so `GameCanvas.tsx` reads the same tokens once on mount (`readToken('--color-accent', fallback)`). Icons are small inline SVGs in `src/components/icons.tsx`; there is no icon library.
+The theme also has `danger`, `violet`, `teal` and `success` (green, used for the Settings "Saved on this device" check).
 
 ### src/store/
 
@@ -143,9 +151,13 @@ Subscriptions: a component reads one value from the store with a selector (`useG
 
 ### Persistence
 
-Best score only, in `localStorage` under a single namespaced key (e.g. `livecode-game-bestscore`), read on mount and written whenever a run's score beats it. No accounts, no backend — matches LiveCode's current no-backend-for-this MVP approach. Analytics is the PostHog events below, nothing more.
+All progress and preferences persist in `localStorage` under several namespaced `livecode-game-*` keys: the best score per mode, the running Total Score, the typing averages (Avg WPM / Avg Accuracy), and the sound preference. No accounts, no backend — matches LiveCode's current no-backend-for-this MVP approach. Analytics is the PostHog events below, nothing more.
 
 All `localStorage` access goes through `src/lib/storage.ts`, which never throws: a missing, corrupted or blocked value reads as 0, and a failed write is ignored.
+
+Settings keys and reset:
+- `livecode-game-sound` holds `"on"` or `"off"`. Only `"off"` mutes; missing, unknown or blocked reads as on, so no player is muted by default. Change it only through `setSoundEnabled()` in `sound.ts` (saves the key and updates its in-memory flag).
+- Reset Progress calls the store's `resetProgress()`, which runs `clearProgress()` in `storage.ts`: it removes the three best keys and `livecode-game-typing-totals`, and writes the total as `"0"` (never removes it: a missing total means "seed from the bests" on next load). It never touches the sound key, and it runs only after the player confirms in Settings, never on load. Tests: `src/store/resetProgress.test.ts`.
 
 ### Analytics
 

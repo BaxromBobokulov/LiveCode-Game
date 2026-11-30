@@ -12,6 +12,7 @@ import { trackWordGameOver } from '../lib/analytics'
 import { PASSAGES } from '../constants/passages'
 import { pickPassage, wordRushPoints, wordRushStats } from '../engine/wordRush'
 import { addTypingRun } from '../engine/progress'
+import { clearProgress } from '../lib/storage'
 
 // Both best scores are read once, when the store is created. The total score
 // seed (spec 0004, AC-19) needs them before the store object exists.
@@ -85,6 +86,14 @@ type GameStore = {
   startWordGame: () => void
   /** Ends a Word Rush run: stats, points, best WPM and typing totals. Called once per passage. */
   endWordGame: (summary: WordRunSummary) => void
+
+  // --- Settings ---
+  /**
+   * Wipes all progress (bests, total, typing totals) in storage and in memory,
+   * so the dashboard shows zeros at once. Only called after the player
+   * confirms in Settings. Leaves the sound setting alone.
+   */
+  resetProgress: () => void
 }
 
 export const useGameStore = create<GameStore>()((set, get) => ({
@@ -203,5 +212,13 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...(isNewBest && { wordBestWpm: wpm }),
     })
     trackWordGameOver(result)
+  },
+
+  // --- Settings ---
+  resetProgress: () => {
+    clearProgress()
+    set({ bestScore: 0, syntaxBestScore: 0, wordBestWpm: 0, totalScore: 0,
+      typingTotals: { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 },
+    })
   },
 }))
