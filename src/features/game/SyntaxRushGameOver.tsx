@@ -83,7 +83,7 @@ export function SyntaxRushGameOver() {
         )}
         <Button variant="secondary" onClick={() => inputReady && resetToMenu()}>
           <ArrowLeftIcon className="size-4" />
-          Back to LiveCode
+          Back to Menu
         </Button>
       </div>
     </ScreenFrame>
