@@ -15,6 +15,7 @@ import {
   isFinished,
   NEW_CLOCK,
   pauseClock,
+  passageScrollTarget,
   pickPassage,
   resumeClock,
   startClock,
@@ -234,5 +235,46 @@ describe('run clock (AC-16)', () => {
     clock = pauseClock(clock, 4000)
     clock = resumeClock(clock, 5000)
     expect(clockSeconds(clock, 6000)).toBe(2)
+  })
+})
+
+describe('passageScrollTarget (AC-9)', () => {
+  // The real numbers from the browser: 30 px text, 51 px lines, a 5 line (255 px) box,
+  // and an inline character 34 px tall sitting 8.5 px below its line's top.
+  const LH = 51
+  const VIEW = 255
+  const charTop = (line: number) => line * LH + 8.5
+  const CHAR_H = 34
+
+  it('does nothing while the caret line is fully in view', () => {
+    for (let line = 0; line < 5; line++) {
+      expect(passageScrollTarget(charTop(line), CHAR_H, LH, 0, VIEW)).toBeNull()
+    }
+  })
+
+  it('scrolls a whole number of lines, keeping one full line above the caret', () => {
+    // Caret on line 6 (index 5): scroll so it is the second line, line 5 (index 4) on top.
+    expect(passageScrollTarget(charTop(5), CHAR_H, LH, 0, VIEW)).toBe(4 * LH)
+    expect((4 * LH) % LH).toBe(0)
+  })
+
+  it('never lands between lines (the old bug scrolled to top minus one character height)', () => {
+    const target = passageScrollTarget(charTop(5), CHAR_H, LH, 0, VIEW)!
+    expect(target % LH).toBe(0)
+    expect(target).not.toBe(charTop(5) - CHAR_H)
+  })
+
+  it('scrolls back up when the caret line is above the view (after Backspace)', () => {
+    expect(passageScrollTarget(charTop(2), CHAR_H, LH, 4 * LH, VIEW)).toBe(1 * LH)
+    expect(passageScrollTarget(charTop(0), CHAR_H, LH, 4 * LH, VIEW)).toBe(0)
+  })
+
+  it('treats subpixel line heights as in view', () => {
+    const lh = 40.8
+    expect(passageScrollTarget(4 * lh + 6.8, 27, lh, 0, 5 * lh)).toBeNull()
+  })
+
+  it('does nothing with no layout yet', () => {
+    expect(passageScrollTarget(0, 0, 0, 0, 0)).toBeNull()
   })
 })

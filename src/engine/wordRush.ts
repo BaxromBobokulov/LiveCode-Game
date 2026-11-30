@@ -200,3 +200,32 @@ export function clockSeconds(clock: RunClock, now: number): number {
   const openPause = clock.pausedAt === null ? 0 : now - clock.pausedAt
   return Math.max(0, (now - clock.startedAt - clock.pausedTotal - openPause) / 1000)
 }
+
+// --- Passage scrolling (AC-9) ---
+
+/**
+ * Where the passage box should scroll so the caret's line is fully in view,
+ * or null when it already is. Works in whole lines of `lineHeight` px (the
+ * real line box, not one character's height), so a line is never cut in half.
+ *
+ * `caretTop` and `caretHeight` are the caret character's box inside the
+ * passage. An inline character sits a little below its line's top (half of
+ * the extra line spacing), so its middle decides which line it is on.
+ * When the line is out of view it becomes the second visible line, keeping
+ * one full line of context above; on the first line the box goes to the top.
+ */
+export function passageScrollTarget(
+  caretTop: number,
+  caretHeight: number,
+  lineHeight: number,
+  scrollTop: number,
+  viewHeight: number,
+): number | null {
+  if (lineHeight <= 0) return null
+  const line = Math.floor((caretTop + caretHeight / 2) / lineHeight)
+  const lineTop = line * lineHeight
+  // A little slack, so subpixel line heights (24 px x 1.7 = 40.8 px) never count as cut off.
+  const inView = lineTop >= scrollTop - 1 && lineTop + lineHeight <= scrollTop + viewHeight + 1
+  if (inView) return null
+  return Math.max(0, (line - 1) * lineHeight)
+}
