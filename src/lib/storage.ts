@@ -157,3 +157,55 @@ export function setTypingTotals(totals: TypingTotals): void {
     // Storage is full or blocked. The totals stay in memory for this visit.
   }
 }
+
+// --- Settings: sound on/off ---
+// A preference, not progress: clearProgress below never touches it.
+
+const SOUND_KEY = 'livecode-game-sound'
+
+/**
+ * Reads whether sound is on. Only a saved "off" turns it off; anything else
+ * (never set, an unknown value, blocked storage) reads as on, so players who
+ * never opened Settings keep hearing the blips they heard before.
+ */
+export function getSoundOn(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+/** Saves the sound setting. A failed save is ignored: it still applies for this visit. */
+export function setSoundOn(on: boolean): void {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
+  } catch {
+    // Storage is full or blocked.
+  }
+}
+
+// --- Reset progress (Settings) ---
+
+/** Every progress key: the bests of all three modes and the typing totals. The total is handled apart. */
+const PROGRESS_KEYS_TO_REMOVE = [BEST_SCORE_KEY, SYNTAX_BEST_SCORE_KEY, WORD_BEST_WPM_KEY, TYPING_TOTALS_KEY]
+
+/**
+ * Wipes this device's progress. Only ever called after the player confirms
+ * Reset Progress in Settings, never on load. Never throws; each key is tried
+ * on its own so one blocked key does not stop the rest.
+ *
+ * The total is written as "0", not removed: a missing total means "seed me
+ * from the best scores" (spec 0004, AC-19), and a saved 0 means "set, and
+ * empty". The sound setting is not progress and is left alone.
+ */
+export function clearProgress(): void {
+  for (const key of PROGRESS_KEYS_TO_REMOVE) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // Blocked storage. The store's in memory values are reset anyway.
+    }
+  }
+  setTotalScore(0)
+}

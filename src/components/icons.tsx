@@ -179,3 +179,58 @@ export function ArrowRightIcon({ className = 'size-5' }: IconProps) {
     </svg>
   )
 }
+
+export function SpeakerIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5Z" fill="currentColor" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </svg>
+  )
+}
+
+export function SpeakerOffIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5Z" fill="currentColor" />
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    </svg>
+  )
+}
+
+export function ExternalLinkIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" />
+    </svg>
+  )
+}
+
+export function RocketIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      {/* body with a window */}
+      <path d="M20.5 3.5c-4.6-.4-8.6 1.5-11.2 5.4L7 12.3l4.7 4.7 3.4-2.3c3.9-2.6 5.8-6.6 5.4-11.2ZM15.2 7.3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
+      {/* fins */}
+      <path d="M8.4 9.6 5 9.3 2.8 11.5l3.6 1.3 2-3.2ZM14.4 15.6l.3 3.4-2.2 2.2-1.3-3.6 3.2-2Z" />
+      {/* flame */}
+      <path d="M6.2 15.2a2.4 2.4 0 0 1 2.6 2.6c-.3 1.7-2.4 2.4-4.8 2.2-.2-2.4.5-4.5 2.2-4.8Z" />
+    </svg>
+  )
+}
+
+export function TrashIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="M9.5 2.5h5a1 1 0 0 1 1 1V5H20a1 1 0 1 1 0 2H4a1 1 0 0 1 0-2h4.5V3.5a1 1 0 0 1 1-1ZM5.5 8.5h13l-.9 11.1a2 2 0 0 1-2 1.9H8.4a2 2 0 0 1-2-1.9l-.9-11.1Zm4 2.5v7.5h1.6V11H9.5Zm3.4 0v7.5h1.6V11h-1.6Z" />
+    </svg>
+  )
+}
+
+export function CheckCircleIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm4.3 6.3-5.6 5.6-2.9-2.9-1.5 1.5 4.4 4.4 7.1-7.1-1.5-1.5Z" />
+    </svg>
+  )
+}

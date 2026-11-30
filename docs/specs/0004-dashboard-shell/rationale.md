@@ -66,3 +66,19 @@ WebP at quality 86 cut the two PNGs from 2,446 KB and 2,563 KB to 70.8 KB and 10
 **AC-23 wording.** `/check verify` found that nine store tests had been edited, which the original wording forbade. The edits were needed because every finished run now writes the total as well as (sometimes) a best score; the tests now count writes to the key they are about. Their intent is unchanged, so the criterion was reworded to allow exactly this, rather than reverting correct code.
 
 **Files list.** The three small views were built in one `views.tsx`, and `useGameLaunch` takes the `GameInfo` entry instead of an id; the spec now says so.
+
+## Amendment 2026-11-30: Settings and About
+
+The engineer asked for Settings and About to become real pages, with no backend and no new dependency. This amendment records what was built (AC-27 to AC-32) and why the less obvious choices went the way they did.
+
+**Sound defaults to on.** Only a saved `"off"` mutes. Defaulting to off, or treating an unreadable value as off, would silently mute every existing player on this release. The flag lives in `sound.ts` (read once on load) so `playBlip()` checks a variable, not storage, on every hit; the guard comes before the `AudioContext` is created, so a muted player never starts Web Audio at all.
+
+**Reset writes the total as "0" instead of removing it.** AC-19 treats a missing total as "first visit, seed from the bests". Removing the key would be safe only while every best removal also succeeds; writing `"0"` makes the reset final even if some removal is blocked, and keeps the seed from ever running again for this player.
+
+**Inline confirm, not a modal.** The request allowed either. An inline second step needs no focus trap or overlay, keeps the danger next to the button that caused it, and moves focus to Cancel so a stray Enter does nothing harmful.
+
+**The scroll area must stay relative (AC-32).** Building About exposed a layout bug present since the shell shipped: `sr-only` labels are `position: absolute`, and with no positioned ancestor they escaped the scroll area and stretched the document, which showed as empty space under the page and a second scrollbar on phones. Making the scroll container `relative` fixed it for every view. The scroll to top on view change came from the same session: Start Playing on About landed halfway down Home.
+
+**Settings background is dimmer than Home's pictures.** Settings is a utility page, so its picture should recede. A 45% overlay still read as busy next to the cards; 65% and 70% were compared in the browser and 70% plus a 6 px blur reads as a soft glow.
+
+**games.ts unchanged.** Its `soon` launch state describes a game that is not built (`built: false`), not a page, so Settings and About never touched it.

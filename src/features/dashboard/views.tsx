@@ -51,7 +51,7 @@ export function GamesView() {
   )
 }
 
-/** Stats, Settings and About for now (spec 0004, AC-4). */
+/** Stats for now (spec 0004, AC-4). */
 export function ComingSoonView({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <section

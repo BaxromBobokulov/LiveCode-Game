@@ -4,11 +4,12 @@
 **Status**: In Progress
 **Amends**: [0002](../0002-syntax-rush-mode/index.md) AC-1 (the menu's Play button swap moves into the hero carousel, see AC-9 here). The AC-2 keyboard gate is kept as is.
 **Amended**: 2026-11-30, picture backgrounds on hero slides and game cards (AC-8, AC-13, AC-14, new AC-24 and AC-25), the carousel pause button removed (AC-11, AC-12), the AC-23 test rule matched to what was built; reasoning in rationale.md, "Amendment 2026-11-30"
+**Amended**: 2026-11-30 (later the same day), Settings and About are built and live: AC-2, AC-4 and the Summary changed, new AC-27 to AC-32; reasoning in rationale.md, "Amendment 2026-11-30: Settings and About"
 **Amended by**: [0005](../0005-word-rush-mode/index.md) (Word Rush is built and keyboard gated: AC-8, AC-10, AC-13, AC-14; Your Progress gains Avg WPM and Avg Accuracy: AC-20; new `word_rush` analytics mode and event: AC-22)
 
 ## Summary
 
-The single phone shaped main menu becomes a small dashboard, like the mockup in `src/assets/menyu-ui.png`: a sidebar (Home, Games, Stats, Settings, About), a hero banner that rotates through the games, a "Your Progress" panel, and game cards. Home and Games work now; Stats, Settings and About open a "Coming Soon" page. Moving between pages is plain local state (no router library). A new running total of every finished run's score, kept on this device, drives Total Score and a Level (one level per 500 points). Games that have a picture show it behind their hero slide and their card; the carousel rotates on its own with no pause button, and stops whenever you point at it, tab into it, hide the tab, or ask your system for less motion. The game screens themselves (canvas, HUD, Game Over) do not change.
+The single phone shaped main menu becomes a small dashboard, like the mockup in `src/assets/menyu-ui.png`: a sidebar (Home, Games, Stats, Settings, About), a hero banner that rotates through the games, a "Your Progress" panel, and game cards. Home, Games, Settings and About work now; only Stats opens a "Coming Soon" page (amended 2026-11-30). Settings holds a sound toggle and Reset Progress; About describes the product and links to LiveCode. Moving between pages is plain local state (no router library). A new running total of every finished run's score, kept on this device, drives Total Score and a Level (one level per 500 points). Games that have a picture show it behind their hero slide and their card; the carousel rotates on its own with no pause button, and stops whenever you point at it, tab into it, hide the tab, or ask your system for less motion. The game screens themselves (canvas, HUD, Game Over) do not change.
 
 ## Requirements
 
@@ -21,9 +22,9 @@ The single phone shaped main menu becomes a small dashboard, like the mockup in 
 
 Shell and navigation
 - **AC-1**: When the store `status` is `menu`, `App.tsx` mounts `DashboardShell` instead of `MainMenu`. Everything for `playing`, `paused` and `gameover` is unchanged.
-- **AC-2**: The shell has five nav items in this order: Home, Games, Stats, Settings, About, each with an inline SVG icon. The current one is highlighted (accent fill) and has `aria-current="page"`. Stats, Settings and About carry a small "Soon" badge.
+- **AC-2**: The shell has five nav items in this order: Home, Games, Stats, Settings, About, each with an inline SVG icon. The current one is highlighted (accent fill) and has `aria-current="page"`. (Amended 2026-11-30) Only Stats carries a small "Soon" badge (a gold dot plus "(coming soon)" for screen readers in the bottom tab bar); Settings and About are real pages and carry none.
 - **AC-3**: Selecting a nav item swaps the main area to that view with no page reload and no URL change. The view lives in `DashboardShell` local state and starts at Home every time the shell mounts (so returning from a run, through Back to LiveCode, lands on Home).
-- **AC-4**: Stats, Settings and About each show a placeholder: the view title, the text "Coming soon", the idle mascot, and a "Back to Home" button that switches to Home. Nothing else on them is interactive.
+- **AC-4** (amended 2026-11-30): Stats shows a placeholder (`ComingSoonView`): the view title, the text "Coming soon", the idle mascot, and a "Back to Home" button that switches to Home. Nothing else on it is interactive. Settings and About are built (AC-27 to AC-32).
 - **AC-5**: Layout. At `lg` (1024 CSS px) and wider: a fixed left sidebar (logo "`</>` LiveCode" at top, nav, and the "Beat Your High Score" card at the bottom whose button opens Games). Below `lg`: no sidebar; a top bar with the logo, and a bottom tab bar with the same five items (icon plus short label), the "Beat Your High Score" card hidden. All views scroll vertically inside the main area; nothing scrolls sideways at 320 px wide.
 - **AC-6**: Not built from the mockup, on purpose: the light/dark toggle, the profile avatar, the stats button next to Play Now, Global Rank, the "+12%" trend, and the "Type Puzzle" card.
 
@@ -62,6 +63,14 @@ Picture backgrounds (added 2026-11-30)
 - **AC-25**: Card background. Every game card has a picture layer behind its content. With a `background`: the same picture, `object-cover` at `object-[60%_40%]`, under a bottom to top gradient (`canvas` solid to 25% of the height, 80% at 50%, nearly clear at the top), so the picture shows as a band across the top and the title, tagline, Best and arrow sit on the dark part at the bottom. It zooms to 105% on hover (not with reduced motion), and is shown at 40% opacity in grayscale when the card is gated. Without a `background` (Word Rush today): tilted key tiles spelling the first word of the title (up to 4 letters) on the card's tint, under the same gradient. The icon tile sits on a dark blurred base so it reads on any picture. Cards are at least 256 px tall (`min-h-64`).
 - **AC-26**: Picture files are WebP in `src/assets/game/`, made with ffmpeg `libwebp`, quality 86, `compression_level 6`, `preset picture`, about 2x the hero's widest on screen size (about 960 CSS px) and never larger than the source. Today: `classic-runner-hero.webp` (1796 × 876, 70.8 KB) and `syntax-rush-hero.webp` (1796 × 876, 105.1 KB).
 
+Settings and About (added 2026-11-30, built)
+- **AC-27**: About (`AboutView.tsx`) shows, top to bottom: a back button and the "About" heading; a hero card with the `</> LiveCode Game` pill, the headline "Learn. Play. Improve." ("Play" in `accent`), the product paragraph (a typing games platform from LiveCode; the goal is to become the biggest typing games platform with many game modes; no other organization named), and a "Start Playing" button, over `about-hero.webp` with the left to right `canvas` gradient of AC-24 (plus a 70% `canvas` dim below `sm`, where the text runs over the mascot); "Our Features" with four cards (Fun Game Modes, Improve Your Skills, Track Your Progress, Play Anytime), each with an icon in a tinted circle (`accent`, `gold`, `violet`, `teal`); "Our Mission" with `about-mission.webp` and a typing focused mission sentence; a footer with links to livecode.uz, t.me/livecode_uz and t.me/baxromblogs (new tab, `rel="noopener noreferrer"`) and the line "Built with care by the LiveCode team." No personal name. Both the back button and Start Playing call `setView('home')`.
+- **AC-28**: Settings (`SettingsView.tsx`) shows the "Settings" heading with a `success` check badge "Saved on this device", the subtitle "Customize your game experience.", a GAME EXPERIENCE group with the Sound effects card, a PROGRESS & DATA group with the Reset game progress card, and the note "Your sound preference will be kept." The page has its own background (AC-31).
+- **AC-29**: Sound effects is a `role="switch"` button with `aria-checked`, plus a visible ON/OFF label (hidden from screen readers, the switch already announces its state). It reads and writes only through `isSoundEnabled()` / `setSoundEnabled()` in `src/lib/sound.ts`, saved under `livecode-game-sound` as `"on"` or `"off"`. Only a saved `"off"` mutes; missing, unknown or blocked storage reads as on, so no existing player is muted by this release. When off, `playBlip()` returns before creating an `AudioContext`. Nothing in `sound.ts` throws.
+- **AC-30**: Reset Progress needs two presses: "Reset Progress" opens an inline confirm panel (`role="alertdialog"`, focus moves to Cancel); "Yes, reset" calls the store's `resetProgress()`, which runs `clearProgress()` in `storage.ts`. It removes the Classic and Syntax best keys, `livecode-game-best-wpm-word` and `livecode-game-typing-totals`, and writes the total as `"0"` (never removes it, so AC-19 seeding never runs again for this player). It never touches `livecode-game-sound`, never throws, and never runs on load. The store's in memory values go to zero in the same call, so Your Progress and every card show zeros without a reload. "Progress reset." is announced through a `role="status"` line and focus returns to the Reset button. Cancel and "Yes, reset" are the same pill shape.
+- **AC-31**: Settings background: `settings-bg.webp` fills the shell's content column behind Settings only, does not scroll with the content, is blurred 6 px and scaled 105% inside a clipped box (so the blur's soft edges stay off screen), under a 70% `canvas` overlay. Cards sit on `surface` at 80% with a small backdrop blur.
+- **AC-32**: Shell scroll area. The main scroll container in `DashboardShell.tsx` is `position: relative` (absolute children such as `sr-only` labels must not escape it and stretch the page), and it scrolls back to the top whenever `view` changes. The page itself never scrolls; only that container does.
+
 ## Decision
 
 **Chosen option**: Option 1: A shell with local view state, built on a small game registry
@@ -72,7 +81,9 @@ Picture backgrounds (added 2026-11-30)
 
 **Files** (new unless noted):
 - `src/features/dashboard/DashboardShell.tsx`: layout, sidebar / bottom tab bar, `view` state, fires `mode_available` on mount.
-- `src/features/dashboard/views.tsx`: `HomeView`, `GamesView`, `ComingSoonView` (one component, takes the title), in one file since each is small.
+- `src/features/dashboard/views.tsx`: `HomeView`, `GamesView`, `ComingSoonView` (one component, takes the title; used by Stats only since 2026-11-30), in one file since each is small.
+- `src/features/dashboard/AboutView.tsx`, `SettingsView.tsx` (added 2026-11-30): the two built pages, each in its own file because each has grown past a small view.
+- `src/assets/game/about-hero.webp` (1568 × 588, 31.1 KB), `about-mission.webp` (208 × 196, 10 KB), `settings-bg.webp` (1672 × 941, 32.3 KB), AC-26 settings, source PNGs deleted.
 - `src/features/dashboard/HeroCarousel.tsx`: slides, slide backgrounds, timer, swipe, dots.
 - `src/assets/game/classic-runner-hero.webp`, `syntax-rush-hero.webp`: slide and card pictures (AC-26).
 - `src/features/dashboard/ProgressPanel.tsx`: reads `totalScore` with a selector.
@@ -88,6 +99,7 @@ Picture backgrounds (added 2026-11-30)
 - `GameInfo`: `{ id: GameId; title: string; category: string; tagline: string; art: string; background?: string; built: boolean; needsKeyboard: boolean }`; everything required except `background`.
 - Store gains `totalScore: number` (read once at store creation, seeded per AC-19).
 - Storage gains `getTotalScore(): number | null` (null means not set) and `setTotalScore(n)`.
+- (Added 2026-11-30) Storage gains `getSoundOn()`, `setSoundOn(on)` and `clearProgress()`; `sound.ts` gains `isSoundEnabled()` and `setSoundEnabled(on)`; the store gains `resetProgress()`. New key: `livecode-game-sound` (`"on"` | `"off"`). Also changed: `components/Button.tsx` accepts `ref`, `icons.tsx` gains Speaker, SpeakerOff, ExternalLink, Rocket, Trash and CheckCircle, `index.css` gains the `success` token.
 
 Registry content:
 
@@ -122,6 +134,10 @@ Registry content:
 | Rotation | interval | `HERO_ROTATE_MS` |
 | Hero slide | picture, or slide art | `GameInfo.background` if set, else `GameInfo.art` (AC-24) |
 | Card | picture, or key tiles | `GameInfo.background` if set, else the first word of `GameInfo.title` (AC-25) |
+| Settings switch | on or off | `isSoundEnabled()`, read once from `livecode-game-sound` when `sound.ts` loads (AC-29) |
+| `playBlip()` | play or skip | the same in memory flag (AC-29) |
+| Store after reset | bests, total, typing totals | literal zeros, set in `resetProgress()` (AC-30) |
+| Next load after reset | total | the saved `"0"` (AC-19 seed not used) |
 
 **Key invariants**:
 - The total only grows, and only at Game Over. Quit runs never change it.
@@ -142,6 +158,8 @@ Registry content:
 - Manual: hover stops rotation; reduced motion stops it; Tab into the hero stops it; a hidden tab stops it; the controls are only previous, dots and next, verifies **AC-11**, **AC-12**.
 - Manual: Classic and Syntax Rush slides show their picture and no separate art, text readable; Word Rush slide unchanged; each card shows its picture (or key tiles for Word Rush) with text on the dark bottom; the gated Syntax Rush card's picture turns grey, verifies **AC-24**, **AC-25**.
 - Manual: Back to LiveCode after a run launched from Games lands on Home with an updated total, verifies **AC-3**, **AC-17**.
+- Unit (`src/store/resetProgress.test.ts`, 15 tests): reset clears every progress key and zeroes the store; total is written `"0"`; the sound key is never written; nothing reseeds after a reload; a returning player's first load writes only the one time total seed; sound defaults to on and survives reloads; muted `playBlip` never creates an `AudioContext`; blocked storage never throws, verifies **AC-29**, **AC-30**.
+- Manual (done 2026-11-30 in the browser): sound off survives a reload; Reset Progress shows the confirm with focus on Cancel, Cancel changes nothing, Yes clears and Home shows zeros at once; Start Playing opens Home at the top; at 390 px the feature cards stack, the mission picture sits above its text, and the page has one scrollbar, verifies **AC-27** to **AC-32**.
 
 ## Build plan
 
@@ -164,6 +182,14 @@ Added 2026-11-30 (all already built in the working tree):
 12. Draw slide backgrounds with their overlays in `HeroCarousel`, skipping slide art when a background is set, satisfies **AC-8**, **AC-24**
 13. Draw card backgrounds (picture or key tiles) with the gradient in `GameCard`, and move the title block to the bottom, satisfies **AC-14**, **AC-25**
 14. Remove the pause button and its state from `HeroCarousel`, satisfies **AC-11**, **AC-12**
+
+Added 2026-11-30, Settings and About (all already built in the working tree):
+
+15. Add the sound key and `clearProgress()` to `storage.ts`, the mute flag to `sound.ts`, and `resetProgress()` to the store, with tests, satisfies **AC-29**, **AC-30**
+16. Build `SettingsView` (groups, switch, confirm flow) and drop the Settings and About "Soon" badges, satisfies **AC-2**, **AC-4**, **AC-28**, **AC-29**, **AC-30**
+17. Build `AboutView` and its two pictures, satisfies **AC-27**
+18. Make the shell scroll area `relative` and reset its scroll on view change, satisfies **AC-32**
+19. Add the Settings page background, satisfies **AC-31**
 
 ## Consequences
 
@@ -188,8 +214,9 @@ Added 2026-11-30 (all already built in the working tree):
 
 - [ ] Confirm the display name: this spec keeps "Syntax Rush" (matches analytics, the HUD and the Game Over screen) instead of the mockup's "Typing Target". Rename later in `games.ts` only if you want.
 - [x] On accept, add an "Amended by 0004" line to spec 0002 for its AC-1 (done 2026-11-30).
-- [ ] Later, maybe: a `coming_soon_click` analytics event (game or page id) as a cheap demand signal for Word Rush, Stats and Settings.
-- [ ] Later: a router (or hash based views) once Stats or Settings become real pages that people want to link to.
+- [ ] Later, maybe: a `coming_soon_click` analytics event as a cheap demand signal for Stats (the only placeholder left).
+- [ ] Later: a router (or hash based views) once people want to link straight to Settings, About or a future Stats page.
+- [x] Settings and About built (2026-11-30, AC-27 to AC-32). `games.ts` needed no change: its `soon` launch state is per game (`built: false`), not per page, and Word Rush became built in 0005.
 - [ ] `/sync` after build: update `AGENTS.md` screens list, architecture tree (`features/dashboard/`), and the storage key list.
 - [ ] Before committing: delete the source PNGs `src/assets/game/lassic-runner-hero.png` and `syntax-rush-hero.png` (about 5 MB together), as was done when the mascots became WebP.
 - [ ] Word Rush picture: when it exists, add it as `background` in `games.ts` (AC-26 settings); the hero and card pick it up with no other change.
