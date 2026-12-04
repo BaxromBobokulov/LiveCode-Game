@@ -110,7 +110,8 @@ export function HeroCarousel() {
     >
       {/* Slide backgrounds, bottom layer, for slides that have one. Each fades
           with its slide. The overlay darkens the left, where the text sits,
-          and lets the picture show through on the right. */}
+          and lets the picture show through on the right; a 'strong' scrim
+          darkens further right for a picture that is bright behind the text. */}
       {GAMES.map((slide, i) =>
         slide.background ? (
           <div
@@ -121,7 +122,14 @@ export function HeroCarousel() {
             }`}
           >
             <img src={slide.background} alt="" className="size-full object-cover object-[70%_center]" />
-            <div className="absolute inset-0 bg-linear-to-r from-canvas/95 from-10% via-canvas/70 via-40% to-transparent to-70%" />
+            <div
+              className={`absolute inset-0 bg-linear-to-r from-canvas/95 from-10% ${
+                slide.backgroundScrim === 'strong'
+                  ? // Phones: the text spans the whole hero, so it stays dark edge to edge.
+                    'via-canvas/85 via-50% to-canvas/80 sm:to-transparent sm:to-85%'
+                  : 'via-canvas/70 via-40% to-transparent to-70%'
+              }`}
+            />
             <div className="absolute inset-0 bg-linear-to-t from-canvas/50 to-transparent to-40%" />
           </div>
         ) : null,
