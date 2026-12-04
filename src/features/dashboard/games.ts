@@ -10,7 +10,7 @@ import startMascot from '../../assets/start-mascot.webp'
  * this order. To add a game: add an entry here, then its start action in
  * useGameLaunch.ts once it is built.
  */
-export type GameId = 'classic' | 'syntax' | 'word-rush'
+export type GameId = 'classic' | 'syntax' | 'word-rush' | 'library'
 
 export type GameInfo = {
   id: GameId
@@ -62,6 +62,16 @@ export const GAMES: readonly GameInfo[] = [
     tagline: 'Type the whole passage. No timer, no lives, just you and the keys.',
     art: startMascot,
     background: wordRushHero,
+    built: true,
+    needsKeyboard: true,
+  },
+  // Opens the Library view instead of starting a run (spec 0006, AC-3, AC-4). No picture yet.
+  {
+    id: 'library',
+    title: 'Library',
+    category: 'Typing Games',
+    tagline: 'Type your way through classic books, one chapter at a time.',
+    art: startMascot,
     built: true,
     needsKeyboard: true,
   },

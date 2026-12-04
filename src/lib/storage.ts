@@ -1,4 +1,4 @@
-import type { TypingTotals } from '../engine/types'
+import type { BookProgress, LibraryBadge, LibraryBadges, LibraryProgress, TypingTotals } from '../engine/types'
 
 const BEST_SCORE_KEY = 'livecode-game-bestscore'
 
@@ -158,6 +158,96 @@ export function setTypingTotals(totals: TypingTotals): void {
   }
 }
 
+// --- Library (spec 0006, AC-23) ---
+// Two JSON keys: books in progress (exact place, typed text, counters) and
+// badges. Each entry is checked on its own; a bad one is dropped, the rest kept.
+
+const LIBRARY_KEY = 'livecode-game-library'
+const LIBRARY_BADGES_KEY = 'livecode-game-library-badges'
+
+const isWhole = (value: unknown): value is number => isCount(value) && Number.isInteger(value)
+
+const asTotals = (value: unknown): TypingTotals | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const { wpmChars, seconds, correctKeys, totalKeys } = value as Record<string, unknown>
+  if (!isCount(wpmChars) || !isCount(seconds) || !isCount(correctKeys) || !isCount(totalKeys)) return null
+  return { wpmChars, seconds, correctKeys, totalKeys }
+}
+
+const asBookProgress = (value: unknown): BookProgress | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const v = value as Record<string, unknown>
+  const totals = asTotals(v.totals)
+  if (typeof v.chapterId !== 'string' || v.chapterId === '' || typeof v.typed !== 'string') return null
+  if (!isWhole(v.length) || !isWhole(v.correctKeys) || !isWhole(v.totalKeys) || !isWhole(v.bestCorrect)) return null
+  if (!isCount(v.seconds) || v.correctKeys > v.totalKeys || !totals) return null
+  return {
+    chapterId: v.chapterId,
+    length: v.length,
+    typed: v.typed,
+    correctKeys: v.correctKeys,
+    totalKeys: v.totalKeys,
+    seconds: v.seconds,
+    bestCorrect: v.bestCorrect,
+    totals,
+  }
+}
+
+const asBadge = (value: unknown): LibraryBadge | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const { earnedAt, wpm, accuracy } = value as Record<string, unknown>
+  if (typeof earnedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(earnedAt)) return null
+  if (!isCount(wpm) || !isCount(accuracy)) return null
+  return { earnedAt, wpm, accuracy }
+}
+
+/** Reads a JSON object of entries, keeping only the ones `check` accepts. Anything unusable reads as {}. */
+function readRecord<T>(key: string, check: (value: unknown) => T | null): Record<string, T> {
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === null) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
+    const result: Record<string, T> = {}
+    for (const [id, value] of Object.entries(parsed)) {
+      if (id === '__proto__') continue
+      const entry = check(value)
+      if (entry) result[id] = entry
+    }
+    return result
+  } catch {
+    return {}
+  }
+}
+
+function writeRecord(key: string, value: object): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage is full or blocked. The store keeps the values in memory for this visit.
+  }
+}
+
+/** Books in progress. Never throws; bad entries are dropped. */
+export function getLibraryProgress(): LibraryProgress {
+  return readRecord(LIBRARY_KEY, asBookProgress)
+}
+
+/** Saves books in progress. A failed write is ignored. */
+export function setLibraryProgress(progress: LibraryProgress): void {
+  writeRecord(LIBRARY_KEY, progress)
+}
+
+/** Library badges. Never throws; bad entries are dropped. */
+export function getLibraryBadges(): LibraryBadges {
+  return readRecord(LIBRARY_BADGES_KEY, asBadge)
+}
+
+/** Saves the badges. A failed write is ignored. */
+export function setLibraryBadges(badges: LibraryBadges): void {
+  writeRecord(LIBRARY_BADGES_KEY, badges)
+}
+
 // --- Settings: sound on/off ---
 // A preference, not progress: clearProgress below never touches it.
 
@@ -187,8 +277,15 @@ export function setSoundOn(on: boolean): void {
 
 // --- Reset progress (Settings) ---
 
-/** Every progress key: the bests of all three modes and the typing totals. The total is handled apart. */
-const PROGRESS_KEYS_TO_REMOVE = [BEST_SCORE_KEY, SYNTAX_BEST_SCORE_KEY, WORD_BEST_WPM_KEY, TYPING_TOTALS_KEY]
+/** Every progress key: the bests of all three modes, the typing totals and Library. The total is handled apart. */
+const PROGRESS_KEYS_TO_REMOVE = [
+  BEST_SCORE_KEY,
+  SYNTAX_BEST_SCORE_KEY,
+  WORD_BEST_WPM_KEY,
+  TYPING_TOTALS_KEY,
+  LIBRARY_KEY,
+  LIBRARY_BADGES_KEY,
+]
 
 /**
  * Wipes this device's progress. Only ever called after the player confirms

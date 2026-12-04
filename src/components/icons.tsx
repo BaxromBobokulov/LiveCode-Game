@@ -227,6 +227,26 @@ export function TrashIcon({ className = 'size-5' }: IconProps) {
   )
 }
 
+/** An open book (Library, spec 0006). */
+export function BookIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <path d="M12 6.5C10.3 5.2 8 4.5 4.5 4.5A1.5 1.5 0 0 0 3 6v11a1.5 1.5 0 0 0 1.5 1.5c3.5 0 5.8.7 7.5 2 1.7-1.3 4-2 7.5-2A1.5 1.5 0 0 0 21 17V6a1.5 1.5 0 0 0-1.5-1.5c-3.5 0-5.8.7-7.5 2Z" />
+      <path d="M12 6.5v14" />
+    </svg>
+  )
+}
+
+/** A closed padlock (a badge not earned yet). */
+export function LockIcon({ className = 'size-5' }: IconProps) {
+  return (
+    <svg {...strokeProps} className={className}>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </svg>
+  )
+}
+
 export function CheckCircleIcon({ className = 'size-5' }: IconProps) {
   return (
     <svg {...svgProps} className={className}>

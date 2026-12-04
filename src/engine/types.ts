@@ -38,8 +38,8 @@ export type Obstacle = {
 
 // --- Syntax Rush (spec 0002) ---
 
-/** Which game mode a run belongs to. `word` is Word Rush (spec 0005). */
-export type GameMode = 'classic' | 'syntax' | 'word'
+/** Which game mode a run belongs to. `word` is Word Rush (spec 0005), `library` is Library (spec 0006). */
+export type GameMode = 'classic' | 'syntax' | 'word' | 'library'
 
 /** A Syntax Rush obstacle: a bug box carrying one character to type. */
 export type SymbolObstacle = Obstacle & {
@@ -141,6 +141,71 @@ export type WordRunSummary = {
   totalKeys: number
   /** Active seconds, pauses after the first key excluded. */
   seconds: number
+}
+
+/**
+ * How a typing screen treats typed characters (spec 0006, AC-11, AC-12).
+ * `normalize` runs on every typed character before it is placed;
+ * `mismatch` says the keyboard layout is probably wrong (shows `hint` once).
+ */
+export type KeyRules = {
+  normalize: (char: string) => string
+  mismatch: (char: string) => boolean
+  hint: string
+}
+
+// --- Library (spec 0006) ---
+
+/**
+ * Absolute values for the chapter being typed, from the screen to the store.
+ * The store compares them with what is saved and banks only the growth.
+ */
+export type ChapterSnapshot = {
+  typed: string
+  correctKeys: number
+  totalKeys: number
+  /** Active seconds over every session of this chapter. */
+  seconds: number
+}
+
+/** One book in progress (AC-23). An entry exists only while the book is being read. */
+export type BookProgress = {
+  chapterId: string
+  /** The chapter text length when last saved; a different length means the text was edited. */
+  length: number
+  typed: string
+  correctKeys: number
+  totalKeys: number
+  seconds: number
+  /** The most correct characters ever saved for this chapter. Points are banked up to it. */
+  bestCorrect: number
+  /** Typing totals for the whole book, behind the badge's WPM and accuracy. */
+  totals: TypingTotals
+}
+
+export type LibraryProgress = Record<string, BookProgress>
+
+export type LibraryBadge = {
+  /** Local date, `YYYY-MM-DD`. */
+  earnedAt: string
+  wpm: number
+  accuracy: number
+}
+
+export type LibraryBadges = Record<string, LibraryBadge>
+
+/** A finished chapter, for the results screen and analytics. */
+export type LibraryResult = {
+  bookId: string
+  chapterId: string
+  chapterIndex: number
+  chapterCount: number
+  wpm: number
+  accuracy: number
+  seconds: number
+  points: number
+  bookFinished: boolean
+  badgeIsNew: boolean
 }
 
 /** A finished Word Rush run, as the results screen and analytics show it. */

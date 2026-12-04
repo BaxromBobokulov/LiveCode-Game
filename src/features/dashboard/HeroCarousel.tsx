@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import { ChevronLeftIcon, ChevronRightIcon, GamepadIcon, PlayIcon } from '../../components/icons'
-import { HERO_ROTATE_MS } from '../../constants/game'
+import { HERO_CLICK_GRACE_MS, HERO_ROTATE_MS } from '../../constants/game'
 import { keyboardGateNote, useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
 import { GAMES } from './games'
 import { useGameLaunch } from './useGameLaunch'
@@ -25,7 +25,15 @@ export function HeroCarousel() {
   const game = GAMES[index]
   const { state, launch } = useGameLaunch(game)
 
-  const show = (next: number) => setIndex((next + GAMES.length) % GAMES.length)
+  // The time of the last automatic change, for the Play Now grace window (AC-10).
+  const lastAutoAdvance = useRef(-Infinity)
+
+  // Manual changes only (dots, arrows, swipe). The player chose this slide,
+  // so it ends any grace left from an earlier automatic change (AC-10).
+  const show = (next: number) => {
+    lastAutoAdvance.current = -Infinity
+    setIndex((next + GAMES.length) % GAMES.length)
+  }
 
   // --- When rotation stops (AC-12) ---
   // There is no pause button: rotation stops on its own while the player is
@@ -39,9 +47,19 @@ export function HeroCarousel() {
   // A timer per slide: any slide change (auto or manual) restarts the countdown (AC-11).
   useEffect(() => {
     if (stopped) return
-    const timer = setTimeout(() => setIndex((i) => (i + 1) % GAMES.length), HERO_ROTATE_MS)
+    const timer = setTimeout(() => {
+      lastAutoAdvance.current = performance.now()
+      setIndex((i) => (i + 1) % GAMES.length)
+    }, HERO_ROTATE_MS)
     return () => clearTimeout(timer)
   }, [index, stopped])
+
+  // A press right after an automatic slide change was meant for the slide that
+  // just faded out, so it is ignored. Manual changes (dots, arrows, swipe) have no grace.
+  const onPlay = () => {
+    if (performance.now() - lastAutoAdvance.current < HERO_CLICK_GRACE_MS) return
+    launch()
+  }
 
   // Focus that arrives by keyboard (Tab, arrows) stops rotation; the mount
   // autofocus and mouse or touch focus do not. Keydown fires before the focus
@@ -161,7 +179,7 @@ export function HeroCarousel() {
           <div className="w-full sm:w-56">
             <Button
               autoFocus
-              onClick={launch}
+              onClick={onPlay}
               aria-disabled={state !== 'ready' || undefined}
               aria-describedby={state === 'gated' ? 'hero-gate-note' : undefined}
               className={state === 'ready' ? '' : 'cursor-not-allowed opacity-50'}
@@ -171,7 +189,8 @@ export function HeroCarousel() {
               ) : (
                 <>
                   <PlayIcon className="size-5" />
-                  Play Now
+                  {/* Library opens a view, not a run (spec 0006, AC-4). */}
+                  {game.id === 'library' ? 'Open Library' : 'Play Now'}
                 </>
               )}
             </Button>

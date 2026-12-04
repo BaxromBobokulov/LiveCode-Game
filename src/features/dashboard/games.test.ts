@@ -4,8 +4,9 @@ import { GAMES, launchStateFor } from './games'
 const byId = (id: string) => GAMES.find((game) => game.id === id)!
 
 describe('game registry (spec 0004, AC-13)', () => {
-  it('lists Classic Runner, Syntax Rush and Word Rush in that order', () => {
-    expect(GAMES.map((game) => game.id)).toEqual(['classic', 'syntax', 'word-rush'])
+  // Rewritten by spec 0006 (AC-3): Library is the fourth game.
+  it('lists Classic Runner, Syntax Rush, Word Rush and Library in that order', () => {
+    expect(GAMES.map((game) => game.id)).toEqual(['classic', 'syntax', 'word-rush', 'library'])
   })
 })
 
@@ -24,5 +25,10 @@ describe('launchStateFor (spec 0004, AC-10 and AC-14)', () => {
   it('Word Rush is ready only where the keyboard gate passes', () => {
     expect(launchStateFor(byId('word-rush'), true)).toBe('ready')
     expect(launchStateFor(byId('word-rush'), false)).toBe('gated')
+  })
+
+  it('Library is ready only where the keyboard gate passes (spec 0006, AC-3, AC-4)', () => {
+    expect(launchStateFor(byId('library'), true)).toBe('ready')
+    expect(launchStateFor(byId('library'), false)).toBe('gated')
   })
 })

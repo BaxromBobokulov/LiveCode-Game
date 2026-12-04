@@ -4,13 +4,18 @@
 // a blocked network, or an ad blocker, every call is a silent no op.
 
 import type { PostHog } from 'posthog-js'
-import type { GameMode, TypingStats, WordResult } from '../engine/types'
+import type { GameMode, LibraryResult, TypingStats, WordResult } from '../engine/types'
 
 const POSTHOG_HOST = 'https://us.i.posthog.com'
 
 /** The mode names sent to PostHog. The store says 'syntax' and 'word'; reports read better as 'syntax_rush' and 'word_rush'. */
-type AnalyticsMode = 'classic' | 'syntax_rush' | 'word_rush'
-const MODE_NAMES: Record<GameMode, AnalyticsMode> = { classic: 'classic', syntax: 'syntax_rush', word: 'word_rush' }
+type AnalyticsMode = 'classic' | 'syntax_rush' | 'word_rush' | 'library'
+const MODE_NAMES: Record<GameMode, AnalyticsMode> = {
+  classic: 'classic',
+  syntax: 'syntax_rush',
+  word: 'word_rush',
+  library: 'library',
+}
 const modeName = (mode: GameMode): AnalyticsMode => MODE_NAMES[mode]
 
 /**
@@ -74,13 +79,18 @@ function track(event: string, properties: Record<string, unknown>): void {
  * (spec 0002, AC-2), which both typing modes share (spec 0005, AC-25).
  */
 export function trackModeAvailable(syntaxGatePassed: boolean): void {
-  const modes: AnalyticsMode[] = syntaxGatePassed ? ['classic', 'syntax_rush', 'word_rush'] : ['classic']
+  const modes: AnalyticsMode[] = syntaxGatePassed
+    ? ['classic', 'syntax_rush', 'word_rush', 'library']
+    : ['classic']
   track('mode_available', { modes, desktop_gate: syntaxGatePassed ? 'passed' : 'failed' })
 }
 
-/** A fresh run started (not a resume from pause). */
-export function trackGameStart(mode: GameMode): void {
-  track('game_start', { mode: modeName(mode) })
+/**
+ * A fresh run started (not a resume from pause). Library adds `book_id`,
+ * `chapter_id` and `resumed` (spec 0006, AC-24).
+ */
+export function trackGameStart(mode: GameMode, extra?: Record<string, unknown>): void {
+  track('game_start', { mode: modeName(mode), ...extra })
 }
 
 /** A run ended in a game over. A run quit from the pause menu is not one. */
@@ -102,6 +112,34 @@ export function trackWordGameOver(result: WordResult): void {
     seconds: Math.floor(result.seconds),
     passage_id: result.passageId,
   })
+}
+
+/** A Library chapter ended (spec 0006, AC-24). Save and Quit and the periodic saves send nothing. */
+export function trackLibraryGameOver(result: LibraryResult): void {
+  track('game_over', {
+    mode: modeName('library'),
+    score: result.points,
+    wpm: result.wpm,
+    accuracy: result.accuracy,
+    seconds: Math.floor(result.seconds),
+    book_id: result.bookId,
+    chapter_id: result.chapterId,
+  })
+}
+
+/** The last chapter of a book ended. `first_time` is false after Read again. */
+export function trackLibraryBookFinished(bookId: string, wpm: number, accuracy: number, firstTime: boolean): void {
+  track('library_book_finished', { book_id: bookId, wpm, accuracy, first_time: firstTime })
+}
+
+/** The player abandoned a book in progress. `percent` is the chapter percent shown on its row. */
+export function trackLibraryBookAbandoned(bookId: string, chapterId: string, percent: number): void {
+  track('library_book_abandoned', { book_id: bookId, chapter_id: chapterId, percent })
+}
+
+/** The player pressed the disabled Library button on a device that fails the keyboard gate. */
+export function trackLibraryBlockedClick(): void {
+  track('library_blocked_click', {})
 }
 
 /** The player clicked or tapped the disabled Syntax Rush button on a device that fails the gate. */

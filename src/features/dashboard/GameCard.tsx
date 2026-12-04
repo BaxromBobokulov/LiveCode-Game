@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
-import { ArrowRightIcon, BoltIcon, KeyboardIcon, TargetIcon } from '../../components/icons'
+import { ArrowRightIcon, BoltIcon, BookIcon, KeyboardIcon, TargetIcon } from '../../components/icons'
+import { BOOKS } from '../../constants/books'
+import { booksFinished } from '../../engine/library'
 import { useGameStore } from '../../store/gameStore'
 import { keyboardGateNote } from '../game/useCanPlaySyntaxRush'
 import { GAMES, type GameId, type GameInfo } from './games'
@@ -13,6 +15,7 @@ const LOOK: Record<GameId, { Icon: ComponentType<{ className?: string }>; tile: 
   classic: { Icon: BoltIcon, tile: 'bg-accent-strong text-white', card: 'from-accent/20' },
   syntax: { Icon: TargetIcon, tile: 'bg-violet/25 text-violet', card: 'from-violet/20' },
   'word-rush': { Icon: KeyboardIcon, tile: 'bg-teal/20 text-teal', card: 'from-teal/15' },
+  library: { Icon: BookIcon, tile: 'bg-gold/20 text-gold', card: 'from-gold/15' },
 }
 
 /**
@@ -23,8 +26,15 @@ const LOOK: Record<GameId, { Icon: ComponentType<{ className?: string }>; tile: 
 export function GameCard({ game }: { game: GameInfo }) {
   const { state, launch } = useGameLaunch(game)
   // Word Rush keeps a best WPM instead of a best score: passages differ in length (spec 0005, AC-21).
+  // Library shows books finished instead (spec 0006, AC-22).
   const best = useGameStore((s) =>
-    game.id === 'classic' ? s.bestScore : game.id === 'syntax' ? s.syntaxBestScore : s.wordBestWpm,
+    game.id === 'classic'
+      ? s.bestScore
+      : game.id === 'syntax'
+        ? s.syntaxBestScore
+        : game.id === 'library'
+          ? booksFinished(s.libraryBadges, BOOKS)
+          : s.wordBestWpm,
   )
   const look = LOOK[game.id]
   const titleId = useId()
@@ -89,7 +99,14 @@ export function GameCard({ game }: { game: GameInfo }) {
 
       <span className="flex items-end justify-between gap-3 pt-3">
         <span className="text-sm">
-          {game.built && (
+          {game.id === 'library' ? (
+            <span className={`text-muted ${state === 'gated' ? 'opacity-50' : ''}`}>
+              <span className="font-bold text-gold tabular-nums">
+                {best} / {BOOKS.length}
+              </span>{' '}
+              books finished
+            </span>
+          ) : game.built && (
             <span className={`text-muted ${state === 'gated' ? 'opacity-50' : ''}`}>
               Best <span className="font-bold text-gold tabular-nums">{game.id === 'word-rush' && best === 0 ? '–' : best}</span>
               {game.id === 'word-rush' && ' WPM'}

@@ -12,6 +12,8 @@ const WORD_KEY = 'livecode-game-best-wpm-word'
 const TOTAL_KEY = 'livecode-game-total-score'
 const TYPING_KEY = 'livecode-game-typing-totals'
 const SOUND_KEY = 'livecode-game-sound'
+const LIBRARY_KEY = 'livecode-game-library'
+const BADGES_KEY = 'livecode-game-library-badges'
 
 const TYPING = JSON.stringify({ wpmChars: 500, seconds: 60, correctKeys: 95, totalKeys: 100 })
 
@@ -23,6 +25,9 @@ const FULL_PLAYER = {
   [TOTAL_KEY]: '2000',
   [TYPING_KEY]: TYPING,
   [SOUND_KEY]: 'off',
+  // Library progress and a badge (spec 0006, AC-20).
+  [LIBRARY_KEY]: '{}',
+  [BADGES_KEY]: JSON.stringify({ 'otkan-kunlar': { earnedAt: '2026-12-01', wpm: 40, accuracy: 95 } }),
 }
 
 /** A localStorage stand in with removeItem, plus a log of every write and removal. */
@@ -72,6 +77,9 @@ describe('Reset Progress', () => {
     expect(data.has(SYNTAX_KEY)).toBe(false)
     expect(data.has(WORD_KEY)).toBe(false)
     expect(data.has(TYPING_KEY)).toBe(false)
+    expect(data.has(LIBRARY_KEY)).toBe(false)
+    expect(data.has(BADGES_KEY)).toBe(false)
+    expect(state.libraryBadges).toEqual({})
     // Written as 0, not removed: a missing total would mean "seed me" (spec 0004, AC-19).
     expect(data.get(TOTAL_KEY)).toBe('0')
   })

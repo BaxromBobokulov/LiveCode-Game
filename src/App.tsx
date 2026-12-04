@@ -8,20 +8,23 @@ import { SyntaxRushGameOver } from './features/game/SyntaxRushGameOver'
 import { SyntaxRushHud } from './features/game/SyntaxRushHud'
 import { WordRushScreen } from './features/game/WordRushScreen'
 import { WordRushResults } from './features/game/WordRushResults'
+import { LibraryScreen } from './features/game/LibraryScreen'
+import { LibraryResults } from './features/game/LibraryResults'
 
 function App() {
   // Only the status is read here, so score updates never re-render the app.
   const status = useGameStore((state) => state.status)
   const inRun = status === 'playing' || status === 'paused'
   // Which mode's screens to show (specs 0002, 0005). Only read during a run or on game over.
-  // Checked three ways, so Word Rush never mounts a Classic or Syntax Rush screen.
+  // An explicit four way switch, so a typing mode never mounts a canvas (spec 0006, AC-10).
   const mode = useGameStore((state) => state.mode)
 
   return (
     <main className="h-full bg-canvas font-sans text-ink">
       {status === 'menu' && <DashboardShell />}
       {inRun && mode === 'word' && <WordRushScreen />}
-      {inRun && mode !== 'word' && (
+      {inRun && mode === 'library' && <LibraryScreen />}
+      {inRun && (mode === 'classic' || mode === 'syntax') && (
         // The run fills the whole viewport. The game world is drawn at SCALE
         // (constants/game.ts), so it reads well on a large screen.
         <div className="relative h-full">
@@ -34,6 +37,7 @@ function App() {
       {status === 'gameover' && mode === 'classic' && <GameOverScreen />}
       {status === 'gameover' && mode === 'syntax' && <SyntaxRushGameOver />}
       {status === 'gameover' && mode === 'word' && <WordRushResults />}
+      {status === 'gameover' && mode === 'library' && <LibraryResults />}
     </main>
   )
 }

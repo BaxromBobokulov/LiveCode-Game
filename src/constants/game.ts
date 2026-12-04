@@ -294,6 +294,13 @@ export const LEVEL_SIZE = 500
 /** How long each hero carousel slide stays before the next one, in ms, while rotation is running. */
 export const HERO_ROTATE_MS = 6000
 
+/**
+ * After the hero moves to the next slide on its own, Play Now ignores presses
+ * for this long, in ms. It matches the 500 ms slide crossfade, so a click aimed
+ * at the old slide, as it fades out under the pointer, never launches the new one.
+ */
+export const HERO_CLICK_GRACE_MS = 500
+
 // --- Word Rush (spec 0005) ---
 
 /**
@@ -311,3 +318,14 @@ export const WORD_CARET_IDLE_MS = 1000
 
 /** How long the "Switch to an English keyboard layout" hint stays, in ms. */
 export const WORD_HINT_MS = 3000
+
+// --- Library (spec 0006) ---
+
+/** While typing, the exact place is saved this often, in ms (only if it changed). */
+export const LIBRARY_SAVE_MS = 5000
+
+/** Longest chapter text, in characters. A longer source chapter is split into parts. */
+export const LIBRARY_MAX_CHAPTER_CHARS = 30000
+
+/** Books that may be in progress at once. */
+export const LIBRARY_MAX_IN_PROGRESS = 3

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { BookMedallion } from '../../components/BookMedallion'
+import { BOOKS } from '../../constants/books'
+import { booksFinished } from '../../engine/library'
 import {
+  BookIcon,
   CheckCircleIcon,
   GamepadIcon,
   InfoIcon,
@@ -36,6 +40,8 @@ export function SettingsView() {
         <SoundSetting />
       </SettingsGroup>
 
+      <BadgeShelf />
+
       <SettingsGroup
         id="data"
         icon={<TrashIcon className="size-6 text-danger" />}
@@ -53,14 +59,25 @@ export function SettingsView() {
 }
 
 /** One labelled group: icon, all caps label, a line of text, then its cards. */
-function SettingsGroup(props: { id: string; icon: ReactNode; label: string; description: string; children: ReactNode }) {
-  const { id, icon, label, description, children } = props
+function SettingsGroup(props: {
+  id: string
+  icon: ReactNode
+  label: string
+  description: string
+  /** Optional text at the end of the heading row, like a count. */
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  const { id, icon, label, description, aside, children } = props
   return (
     <section aria-labelledby={`${id}-heading`}>
-      <h3 id={`${id}-heading`} className="flex items-center gap-3 text-lg font-bold tracking-wide text-ink uppercase">
-        {icon}
-        {label}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 id={`${id}-heading`} className="flex items-center gap-3 text-lg font-bold tracking-wide text-ink uppercase">
+          {icon}
+          {label}
+        </h3>
+        {aside}
+      </div>
       <p className="mt-1 mb-4 text-muted">{description}</p>
       {children}
     </section>
@@ -121,6 +138,60 @@ function SoundSetting() {
   )
 }
 
+/** "Finished Dec 4, 2026" from a saved `YYYY-MM-DD`, read as a local date (spec 0006, AC-19). */
+function formatEarned(earnedAt: string): string {
+  const [y, m, d] = earnedAt.split('-').map(Number)
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(y, m - 1, d))
+}
+
+/** Library badges: one medallion per book, earned or not (spec 0006, AC-18, AC-19). */
+function BadgeShelf() {
+  const badges = useGameStore((state) => state.libraryBadges)
+  const earnedCount = booksFinished(badges, BOOKS)
+
+  return (
+    <SettingsGroup
+      id="badges"
+      icon={<BookIcon className="size-7 text-gold" />}
+      label="Library Badges"
+      description="Finish a book in Library to earn its badge."
+      aside={
+        <p className="text-sm font-semibold text-muted tabular-nums">
+          {earnedCount} of {BOOKS.length} earned
+        </p>
+      }
+    >
+      <ul className={`${CARD} grid grid-cols-2 gap-6 sm:grid-cols-3 xl:grid-cols-5`}>
+        {BOOKS.map((book) => {
+          const badge = Object.prototype.hasOwnProperty.call(badges, book.id) ? badges[book.id] : undefined
+          const date = badge ? formatEarned(badge.earnedAt) : ''
+          return (
+            <li
+              key={book.id}
+              aria-label={badge ? `${book.title} badge, earned ${date}` : `${book.title} badge, not earned`}
+              className="flex flex-col items-center gap-2 text-center"
+            >
+              <BookMedallion color={book.color} earned={Boolean(badge)} />
+              <p className="font-semibold text-ink">{book.title}</p>
+              <p className="-mt-1.5 text-sm text-muted">{book.author}</p>
+              {badge ? (
+                <>
+                  <p className="text-xs text-muted">Finished {date}</p>
+                  <p className="text-xs font-semibold text-ink tabular-nums">
+                    {badge.wpm} WPM · {badge.accuracy}%
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-muted">Not finished yet</p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </SettingsGroup>
+  )
+}
+
 /** How long "Progress reset." stays on screen. */
 const DONE_MESSAGE_MS = 4000
 
@@ -161,7 +232,8 @@ function ResetProgress() {
           <div className="min-w-0">
             <p className="text-lg font-semibold text-ink sm:text-xl">Reset game progress</p>
             <p className="mt-0.5 text-muted">
-              Sets your Total Score, Level, best scores and typing averages back to zero. This action cannot be undone.
+              Sets your Total Score, Level, best scores, typing averages, Library books and badges back to zero. This
+              action cannot be undone.
             </p>
           </div>
         </div>

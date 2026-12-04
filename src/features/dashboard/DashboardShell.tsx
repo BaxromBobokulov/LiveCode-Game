@@ -1,21 +1,25 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { ArrowRightIcon, ChartIcon, GamepadIcon, GearIcon, HomeIcon, InfoIcon } from '../../components/icons'
 import trophy from '../../assets/trophy.png'
 import settingsBg from '../../assets/game/settings-bg.webp'
 import { trackModeAvailable } from '../../lib/analytics'
 import { useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
+import { useGameStore } from '../../store/gameStore'
 import { AboutView } from './AboutView'
+import { DashboardNavContext, type View } from './DashboardNavContext'
+import { LibraryView } from './LibraryView'
 import { SettingsView } from './SettingsView'
 import { ComingSoonView, GamesView, HomeView } from './views'
 
 /**
  * The dashboard shown while the store status is `menu` (spec 0004). Which page
  * is open is plain local state (no router): it starts at Home every time the
- * shell mounts, so coming back from a run lands on Home (AC-3).
+ * shell mounts, so coming back from a run lands on Home (AC-3). Coming back
+ * from a Library run lands on the Library view instead (spec 0006, AC-5).
  */
-type View = 'home' | 'games' | 'stats' | 'settings' | 'about'
+type NavView = Exclude<View, 'library'>
 
-const NAV: { id: View; label: string; Icon: ComponentType<{ className?: string }>; soon: boolean }[] = [
+const NAV: { id: NavView; label: string; Icon: ComponentType<{ className?: string }>; soon: boolean }[] = [
   { id: 'home', label: 'Home', Icon: HomeIcon, soon: false },
   { id: 'games', label: 'Games', Icon: GamepadIcon, soon: false },
   { id: 'stats', label: 'Stats', Icon: ChartIcon, soon: true },
@@ -24,7 +28,11 @@ const NAV: { id: View; label: string; Icon: ComponentType<{ className?: string }
 ]
 
 export function DashboardShell() {
-  const [view, setView] = useState<View>('home')
+  // Read once, at mount: a Library run (finished or quit) returns to the Library view.
+  const [view, setView] = useState<View>(() => (useGameStore.getState().mode === 'library' ? 'library' : 'home'))
+  const nav = useMemo(() => ({ openView: setView }), [])
+  // Library is not in the nav; while it is open, Games is marked current.
+  const navCurrent: NavView = view === 'library' ? 'games' : view
 
   // Once per visit to the dashboard, with the gate as it was on arrival (AC-22).
   const canPlaySyntax = useCanPlaySyntaxRush()
@@ -39,9 +47,11 @@ export function DashboardShell() {
     scrollArea.current?.scrollTo({ top: 0 })
   }, [view])
 
-  const current = NAV.find((item) => item.id === view)!
+  const current = NAV.find((item) => item.id === navCurrent)!
+  const title = view === 'library' ? 'Library' : current.label
 
   return (
+    <DashboardNavContext.Provider value={nav}>
     <div className="flex h-full">
       {/* Sidebar, lg and wider (AC-5). */}
       <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-line bg-surface/40 p-5 lg:flex">
@@ -53,9 +63,9 @@ export function DashboardShell() {
                 <button
                   type="button"
                   onClick={() => setView(item.id)}
-                  aria-current={view === item.id ? 'page' : undefined}
+                  aria-current={navCurrent === item.id ? 'page' : undefined}
                   className={`flex w-full cursor-pointer items-center gap-3.5 rounded-2xl px-4 py-3 text-left font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none ${
-                    view === item.id ? 'bg-accent-strong text-white' : 'text-muted hover:bg-surface hover:text-ink'
+                    navCurrent === item.id ? 'bg-accent-strong text-white' : 'text-muted hover:bg-surface hover:text-ink'
                   }`}
                 >
                   <item.Icon className="size-5" />
@@ -99,7 +109,7 @@ export function DashboardShell() {
         </header>
 
         {/* The page title for screen readers; each view has its own visible heading. */}
-        <h1 className="sr-only">LiveCode Runner, {current.label}</h1>
+        <h1 className="sr-only">LiveCode Runner, {title}</h1>
 
         {/* `relative` keeps absolute children (like `sr-only` labels) inside this scroll
             area. Without it they escape to the page and stretch it past the content. */}
@@ -109,7 +119,8 @@ export function DashboardShell() {
             {view === 'games' && <GamesView />}
             {view === 'settings' && <SettingsView />}
             {view === 'about' && <AboutView onGoHome={() => setView('home')} />}
-            {current.soon && <ComingSoonView title={current.label} onBack={() => setView('home')} />}
+            {view === 'library' && <LibraryView onBack={() => setView('home')} />}
+            {view !== 'library' && current.soon && <ComingSoonView title={current.label} onBack={() => setView('home')} />}
           </div>
         </div>
 
@@ -121,9 +132,9 @@ export function DashboardShell() {
                 <button
                   type="button"
                   onClick={() => setView(item.id)}
-                  aria-current={view === item.id ? 'page' : undefined}
+                  aria-current={navCurrent === item.id ? 'page' : undefined}
                   className={`relative flex w-full cursor-pointer flex-col items-center gap-1 py-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
-                    view === item.id ? 'text-accent' : 'text-muted'
+                    navCurrent === item.id ? 'text-accent' : 'text-muted'
                   }`}
                 >
                   <item.Icon className="size-6" />
@@ -141,6 +152,7 @@ export function DashboardShell() {
         </nav>
       </div>
     </div>
+    </DashboardNavContext.Provider>
   )
 }
 

@@ -13,6 +13,32 @@ import { PASSAGES } from '../constants/passages'
 import { pickPassage, wordRushPoints, wordRushStats } from '../engine/wordRush'
 import { addTypingRun } from '../engine/progress'
 import { clearProgress } from '../lib/storage'
+import type { ChapterSnapshot, LibraryBadges, LibraryProgress, LibraryResult } from '../engine/types'
+import { getLibraryBadges, getLibraryProgress, setLibraryBadges, setLibraryProgress } from '../lib/storage'
+import { findBook, BOOKS } from '../constants/books'
+import {
+  abandonBook as removeBook,
+  applySave,
+  canStartBook,
+  chapterPercent,
+  chapterText,
+  earnBadge,
+  finishChapter,
+  localDateString,
+  resumeChapter,
+  startBook,
+} from '../engine/library'
+import { correctChars } from '../engine/wordRush'
+import { averageAccuracy, averageWpm } from '../engine/progress'
+import { trackLibraryBookAbandoned, trackLibraryBookFinished, trackLibraryGameOver } from '../lib/analytics'
+
+/**
+ * Saves Library progress or badges, dropping entries for books no longer in
+ * BOOKS (spec 0006, AC-16): they are kept in storage until the next write.
+ */
+function knownOnly<T>(record: Record<string, T>): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([id]) => findBook(id)))
+}
 
 // Both best scores are read once, when the store is created. The total score
 // seed (spec 0004, AC-19) needs them before the store object exists.
@@ -86,6 +112,26 @@ type GameStore = {
   startWordGame: () => void
   /** Ends a Word Rush run: stats, points, best WPM and typing totals. Called once per passage. */
   endWordGame: (summary: WordRunSummary) => void
+
+  // --- Library (spec 0006) ---
+  /** Books in progress: exact place, typed text, counters. Read once, when the store is created. */
+  library: LibraryProgress
+  libraryBadges: LibraryBadges
+  /** The book of the current or last Library run. */
+  libraryBookId: string | null
+  /** The last finished chapter, for the results screen. */
+  lastLibraryResult: LibraryResult | null
+  /**
+   * Starts or continues a book. Adds it to progress when it is not there yet.
+   * Returns false (and changes nothing) for an unknown id or when 3 other books are in progress.
+   */
+  startLibraryGame: (bookId: string) => boolean
+  /** Saves the current chapter's snapshot and banks its growth. Safe to call twice with the same snapshot. */
+  saveLibraryProgress: (snapshot: ChapterSnapshot) => void
+  /** The chapter's last key: saves, then shows results and moves on (next chapter, or the book is finished). */
+  endLibraryGame: (snapshot: ChapterSnapshot) => void
+  /** Drops a book in progress. Points, averages and any badge stay. */
+  abandonBook: (bookId: string) => void
 
   // --- Settings ---
   /**
@@ -214,11 +260,109 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     trackWordGameOver(result)
   },
 
+  // --- Library (spec 0006) ---
+  library: getLibraryProgress(),
+  libraryBadges: getLibraryBadges(),
+  libraryBookId: null,
+  lastLibraryResult: null,
+
+  startLibraryGame: (bookId) => {
+    const book = findBook(bookId)
+    if (!book || !canStartBook(get().library, bookId, BOOKS)) return false
+    const library = startBook(get().library, book)
+    if (library !== get().library) setLibraryProgress(knownOnly(library))
+    const { chapter, resume } = resumeChapter(library[bookId], book)
+    // One set call, so no render ever sees 'playing' together with the old mode or book.
+    set({ status: 'playing', mode: 'library', score: 0, libraryBookId: bookId, lastLibraryResult: null, library })
+    trackGameStart('library', { book_id: bookId, chapter_id: chapter.id, resumed: resume.typed.length > 0 })
+    return true
+  },
+
+  saveLibraryProgress: (snapshot) => {
+    const { status, mode, libraryBookId, library } = get()
+    if (mode !== 'library' || (status !== 'playing' && status !== 'paused') || !libraryBookId) return
+    const book = findBook(libraryBookId)
+    const entry = library[libraryBookId]
+    if (!book || !entry) return
+    const saved = applySave(entry, book, snapshot)
+    const { run, pointsGained } = saved
+    const grew = run.wpmChars > 0 || run.seconds > 0 || run.correctKeys > 0 || run.totalKeys > 0
+    const moved = saved.entry.typed !== entry.typed || saved.entry.chapterId !== entry.chapterId || saved.entry.length !== entry.length
+    // The same snapshot again: nothing to write.
+    if (!grew && !moved && pointsGained === 0) return
+    const nextLibrary = { ...library, [libraryBookId]: saved.entry }
+    setLibraryProgress(knownOnly(nextLibrary))
+    set({
+      library: nextLibrary,
+      totalScore: addToTotal(get().totalScore, pointsGained),
+      ...(grew && { typingTotals: addToTyping(get().typingTotals, run) }),
+    })
+  },
+
+  endLibraryGame: (snapshot) => {
+    if (get().status !== 'playing' || get().mode !== 'library') return
+    get().saveLibraryProgress(snapshot)
+    const { libraryBookId, library, libraryBadges } = get()
+    const book = findBook(libraryBookId)
+    const entry = libraryBookId ? library[libraryBookId] : undefined
+    if (!book || !entry) return
+
+    // Results come from the saved chapter values, across every session of the chapter.
+    const { chapter, index } = resumeChapter(entry, book)
+    const correct = correctChars(chapterText(chapter), entry.typed)
+    const { wpm, accuracy } = wordRushStats(correct, entry.correctKeys, entry.totalKeys, entry.seconds)
+    const points = wordRushPoints(correct)
+
+    const { progress, finished } = finishChapter(library, book)
+    setLibraryProgress(knownOnly(progress))
+    let badges = libraryBadges
+    let badgeIsNew = false
+    if (finished) {
+      const earned = earnBadge(libraryBadges, book.id, localDateString(new Date()), entry.totals)
+      badges = earned.badges
+      badgeIsNew = earned.isNew
+      if (badgeIsNew) setLibraryBadges(knownOnly(badges))
+    }
+
+    const result: LibraryResult = {
+      bookId: book.id,
+      chapterId: chapter.id,
+      chapterIndex: index,
+      chapterCount: book.chapters.length,
+      wpm,
+      accuracy,
+      seconds: entry.seconds,
+      points,
+      bookFinished: finished,
+      badgeIsNew,
+    }
+    set({ status: 'gameover', score: points, lastLibraryResult: result, library: progress, libraryBadges: badges })
+    trackLibraryGameOver(result)
+    if (finished) {
+      trackLibraryBookFinished(book.id, averageWpm(entry.totals) ?? 0, averageAccuracy(entry.totals) ?? 0, badgeIsNew)
+    }
+  },
+
+  abandonBook: (bookId) => {
+    const { library } = get()
+    const book = findBook(bookId)
+    const entry = library[bookId]
+    if (!book || !entry || !Object.prototype.hasOwnProperty.call(library, bookId)) return
+    const { chapter, resume } = resumeChapter(entry, book)
+    const percent = chapterPercent(resume.typed.length, chapterText(chapter).length)
+    const next = removeBook(library, bookId)
+    setLibraryProgress(knownOnly(next))
+    set({ library: next })
+    trackLibraryBookAbandoned(bookId, chapter.id, percent)
+  },
+
   // --- Settings ---
   resetProgress: () => {
     clearProgress()
     set({ bestScore: 0, syntaxBestScore: 0, wordBestWpm: 0, totalScore: 0,
       typingTotals: { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 },
+      library: {},
+      libraryBadges: {},
     })
   },
 }))

@@ -1,6 +1,6 @@
 import { WORD_POINTS_PER_CHAR } from '../constants/game'
 import type { Passage } from '../constants/passages'
-import type { WordKeyClass, WordKeyInput, WordRunState } from './types'
+import type { KeyRules, WordKeyClass, WordKeyInput, WordRunState } from './types'
 
 // Word Rush (spec 0005): a typing test. You type a passage from the first
 // character to the last. Mistakes never block you, Backspace works without
@@ -56,6 +56,17 @@ export function classifyWordKey(input: WordKeyInput): WordKeyClass {
   if (ctrlKey && !altKey) return { kind: 'ignore' }
   if (repeat) return { kind: 'block' }
   return { kind: 'typed', char: key, nonAscii: key.charCodeAt(0) > 127 }
+}
+
+/**
+ * Word Rush's key rules for the shared typing screen (spec 0006, AC-11):
+ * nothing is changed, and any character above code 127 means the keyboard
+ * layout is probably not English.
+ */
+export const WORD_RUSH_KEY_RULES: KeyRules = {
+  normalize: (char) => char,
+  mismatch: (char) => char.charCodeAt(0) > 127,
+  hint: 'Switch to an English keyboard layout',
 }
 
 // --- Typing (AC-12, AC-13, AC-15) ---

@@ -5,6 +5,7 @@
 **Amends**: [0002](../0002-syntax-rush-mode/index.md) AC-1 (the menu's Play button swap moves into the hero carousel, see AC-9 here). The AC-2 keyboard gate is kept as is.
 **Amended**: 2026-11-30, picture backgrounds on hero slides and game cards (AC-8, AC-13, AC-14, new AC-24 and AC-25), the carousel pause button removed (AC-11, AC-12), the AC-23 test rule matched to what was built; reasoning in rationale.md, "Amendment 2026-11-30"
 **Amended**: 2026-11-30 (later the same day), Settings and About are built and live: AC-2, AC-4 and the Summary changed, new AC-27 to AC-32; reasoning in rationale.md, "Amendment 2026-11-30: Settings and About"
+**Amended**: 2026-12-04, AC-10 gains a 500 ms grace (`HERO_CLICK_GRACE_MS`): Play Now ignores a press right after an automatic slide change, never after a manual one.
 **Amended by**: [0005](../0005-word-rush-mode/index.md) (Word Rush is built and keyboard gated: AC-8, AC-10, AC-13, AC-14; Your Progress gains Avg WPM and Avg Accuracy: AC-20; new `word_rush` analytics mode and event: AC-22)
 
 ## Summary
@@ -34,10 +35,11 @@ Home view
 Hero carousel
 - **AC-8**: The hero has one slide per game in the registry (AC-13), in registry order: Classic Runner, Syntax Rush, Word Rush. Each slide shows a small chip with the game's category, the game title (two lines, second line accent colored, as in the mockup), the game's one line tagline, the slide art, and the Play Now button. (Amended 2026-11-30) A slide whose game has a `background` shows that picture instead of the slide art (AC-24).
 - **AC-9**: The slide shown when the shell mounts is Syntax Rush if `useCanPlaySyntaxRush()` is true at mount, otherwise Classic Runner. Play Now is autofocused on mount, so Space or Enter on a fresh dashboard starts the same mode the old menu's Play did (0002 AC-1 behavior kept).
-- **AC-10**: Play Now acts on the slide shown at the moment it is pressed:
+- **AC-10** (amended 2026-12-04): Play Now acts on the slide shown at the moment it is pressed:
   - Built and allowed: calls that game's store action (`startGame` or `startSyntaxGame`).
   - Syntax Rush when the gate fails: the button is `aria-disabled="true"`, looks dimmed, points (`aria-describedby`) to the note `SYNTAX_GATE_NOTE`, and a press only calls `trackSyntaxRushBlockedClick()`.
   - Not built (Word Rush): the button reads "Coming Soon", is `aria-disabled="true"`, and a press does nothing.
+  - (Amended 2026-12-04) Grace after an automatic change: for `HERO_CLICK_GRACE_MS` (500 ms, in `constants/game.ts`) after the carousel auto advances (AC-11), a press on Play Now is ignored, so a press aimed at the old slide never launches the new one. A press after a manual change (dot, previous or next arrow, swipe) acts at once, with no grace.
 - **AC-11** (amended 2026-11-30): Rotation. The carousel auto advances every `HERO_ROTATE_MS` (6000 ms), wrapping from the last slide to the first. Its controls are previous and next buttons and one dot per slide (the current dot highlighted, each dot a button labelled "Show <game title>"), plus horizontal swipe on touch (a swipe of at least 40 px). There is no pause/play button. Any manual change restarts the timer.
 - **AC-12** (amended 2026-11-30): Auto advance is stopped while: the pointer is over the hero; focus is inside the hero after the user has moved it there by keyboard (the mount autofocus alone does not stop it); the page is hidden (`document.visibilityState`); or `prefers-reduced-motion: reduce` is set (then it never auto advances and slides swap with no animation). Slide changes use a CSS opacity transition only (no new library). The hero has `aria-roledescription="carousel"`, each slide `aria-roledescription="slide"` and a label like "2 of 3"; the slide region is `aria-live="polite"` only while auto advance is stopped.
 
@@ -160,6 +162,7 @@ Registry content:
 - Manual: Back to LiveCode after a run launched from Games lands on Home with an updated total, verifies **AC-3**, **AC-17**.
 - Unit (`src/store/resetProgress.test.ts`, 15 tests): reset clears every progress key and zeroes the store; total is written `"0"`; the sound key is never written; nothing reseeds after a reload; a returning player's first load writes only the one time total seed; sound defaults to on and survives reloads; muted `playBlip` never creates an `AudioContext`; blocked storage never throws, verifies **AC-29**, **AC-30**.
 - Manual (done 2026-11-30 in the browser): sound off survives a reload; Reset Progress shows the confirm with focus on Cancel, Cancel changes nothing, Yes clears and Home shows zeros at once; Start Playing opens Home at the top; at 390 px the feature cards stack, the mission picture sits above its text, and the page has one scrollbar, verifies **AC-27** to **AC-32**.
+- Unit (`src/features/dashboard/HeroCarousel.test.ts`, 4 tests): Play Now grace after an automatic change: a press inside `HERO_CLICK_GRACE_MS` is ignored, a press after it acts, and a manual change acts at once, even right after an automatic one, verifies **AC-10**.
 
 ## Build plan
 

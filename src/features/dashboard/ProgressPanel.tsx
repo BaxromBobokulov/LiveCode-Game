@@ -25,7 +25,7 @@ function TypingAverages() {
           <dd className="mt-1 text-2xl font-bold text-ink tabular-nums">{accuracy === null ? '–' : `${accuracy}%`}</dd>
         </div>
       </dl>
-      <p className="mt-2 text-xs text-muted">From Syntax Rush and Word Rush</p>
+      <p className="mt-2 text-xs text-muted">From Syntax Rush, Word Rush and Library</p>
     </div>
   )
 }

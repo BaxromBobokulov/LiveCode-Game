@@ -97,17 +97,21 @@ src/
       GameCanvas.tsx      owns the canvas element + the rAF loop
       Hud.tsx             score / best / pause overlay (DOM, over the canvas)
       GameOverScreen.tsx
+      TypingScreen.tsx    shared typing screen for Word Rush and Library (Library adds resume, paragraphs, saves)
+      LibraryScreen.tsx   Library chapter run on TypingScreen; LibraryResults.tsx after each chapter
     dashboard/
       DashboardShell.tsx  sidebar / bottom tab bar + `view` state; its scroll area must stay `relative`
       views.tsx           Home, Games, Coming Soon (Stats)
       AboutView.tsx       About: hero, features, mission, links
-      SettingsView.tsx    sound toggle + Reset Progress (with confirm step)
+      SettingsView.tsx    sound toggle + Library Badges shelf + Reset Progress (with confirm step)
+      LibraryView.tsx     Library page (opened from its card/hero, not a nav item; DashboardNavContext.ts lets buttons open it)
   engine/             pure game logic — no DOM, no React, fully unit-testable
     types.ts          Entity, GameState, Obstacle, etc.
     physics.ts         gravity, jump, ground collision
     spawner.ts          obstacle spawn timing + difficulty curve
     collision.ts        hit detection between mascot and obstacles
     score.ts            score calculation
+    library.ts          Library rules: chapter text, resume, 3 book limit (LIBRARY_MAX_IN_PROGRESS)
   store/
     gameStore.ts       Zustand: status ('menu' | 'playing' | 'paused' | 'gameover'), score, bestScore
   assets/
@@ -118,6 +122,7 @@ src/
     sound.ts            Web Audio blip; skips playback when the Settings sound toggle is off
   constants/
     game.ts             gravity, jump force, base speed, speed-up rate, spawn interval range
+    books.ts            Library books and chapters (BOOKS, findBook)
 ```
 
 Dashboard scroll area: the main scroll container in `DashboardShell.tsx` must keep `position: relative`. Without it, absolute children (every `sr-only` label) escape to the page, stretch it past the content and add a second scrollbar on phones.
@@ -151,13 +156,13 @@ Subscriptions: a component reads one value from the store with a selector (`useG
 
 ### Persistence
 
-All progress and preferences persist in `localStorage` under several namespaced `livecode-game-*` keys: the best score per mode, the running Total Score, the typing averages (Avg WPM / Avg Accuracy), and the sound preference. No accounts, no backend — matches LiveCode's current no-backend-for-this MVP approach. Analytics is the PostHog events below, nothing more.
+All progress and preferences persist in `localStorage` under several namespaced `livecode-game-*` keys: the best score per mode, the running Total Score, the typing averages (Avg WPM / Avg Accuracy), Library books in progress (`livecode-game-library`, the exact place per book, saved every `LIBRARY_SAVE_MS` and on leave) and Library badges (`livecode-game-library-badges`), and the sound preference. No accounts, no backend — matches LiveCode's current no-backend-for-this MVP approach. Analytics is the PostHog events below, nothing more.
 
 All `localStorage` access goes through `src/lib/storage.ts`, which never throws: a missing, corrupted or blocked value reads as 0, and a failed write is ignored.
 
 Settings keys and reset:
 - `livecode-game-sound` holds `"on"` or `"off"`. Only `"off"` mutes; missing, unknown or blocked reads as on, so no player is muted by default. Change it only through `setSoundEnabled()` in `sound.ts` (saves the key and updates its in-memory flag).
-- Reset Progress calls the store's `resetProgress()`, which runs `clearProgress()` in `storage.ts`: it removes the three best keys and `livecode-game-typing-totals`, and writes the total as `"0"` (never removes it: a missing total means "seed from the bests" on next load). It never touches the sound key, and it runs only after the player confirms in Settings, never on load. Tests: `src/store/resetProgress.test.ts`.
+- Reset Progress calls the store's `resetProgress()`, which runs `clearProgress()` in `storage.ts`: it removes the three best keys, `livecode-game-typing-totals` and the two Library keys (`PROGRESS_KEYS_TO_REMOVE`), and writes the total as `"0"` (never removes it: a missing total means "seed from the bests" on next load). It never touches the sound key, and it runs only after the player confirms in Settings, never on load. Tests: `src/store/resetProgress.test.ts`.
 
 ### Analytics
 
@@ -168,6 +173,7 @@ Settings keys and reset:
 - Never throws, same as `storage.ts` and `sound.ts`: a missing key, an ad blocker or a failed load makes every call a silent no op.
 - Privacy defaults: page views plus our own events only. No session recording, heatmaps, click autocapture, surveys, or person profiles for anonymous players; Do Not Track is respected.
 - Events: `mode_available` (menu mount: `modes`, `desktop_gate` passed/failed), `game_start` and `game_over` (fired from the store's start/end actions, `mode` is `classic` | `syntax_rush`; `game_over` adds `score`, plus `wpm` and `accuracy` for Syntax Rush), `syntax_rush_blocked_click`, `result_image_downloaded` (`mode`, `score`; ready but not called, the result card does not exist yet). A run quit from the pause menu sends no `game_over`.
+- Library (spec 0006): `mode` is `library`; `game_start` adds `book_id`, `chapter_id`, `resumed`; `game_over` fires once per finished chapter (never on Save and Quit or the periodic saves) with `book_id` and `chapter_id`. Its own events: `library_book_finished`, `library_book_abandoned`, `library_blocked_click`.
 - In dev, React StrictMode runs effects twice, so `mode_available` shows twice there. Production sends it once.
 
 ---
@@ -180,7 +186,7 @@ Settings keys and reset:
 - **Scoring:** distance/time survived, no combo or bonus systems for v1 — keep it simple and legible.
 - **Controls:** Space / ↑ / tap-or-click to jump. Game pauses automatically when the tab loses focus.
 - **Leftover input:** players are still mashing jump when they die, so the Game Over screen must not auto-focus a button, and its buttons ignore input for the first 400 ms (`INPUT_LOCK_MS` in `GameOverScreen.tsx`). Tab still reaches them. Keep this when changing that screen.
-- **Quitting:** the pause panel offers Resume and Quit to Menu. A run the player quits is thrown away; its score does not count toward the best.
+- **Quitting:** the pause panel offers Resume and Quit to Menu. A run the player quits is thrown away; its score does not count toward the best. Library is the exception: its pause panel offers Save and Quit instead, which saves the exact place in the book (typed text included), banks the points typed so far, and returns to the Library view. Only Classic Runner, Syntax Rush and Word Rush throw away a quit run.
 - **Responsiveness:** canvas must scale to fit smaller/mobile viewports since students may open this on a phone during a break; touch tap must work as well as keyboard.
 
 ---
