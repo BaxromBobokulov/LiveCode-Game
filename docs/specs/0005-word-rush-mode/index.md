@@ -3,6 +3,7 @@
 **Date**: 2026-11-30
 **Status**: In Progress
 **Amends**: [0004](../0004-dashboard-shell/index.md) AC-8, AC-10, AC-13, AC-14 (Word Rush leaves the "Coming Soon" state and becomes a real, keyboard gated game), AC-20 (Your Progress gains Avg WPM and Avg Accuracy), AC-22 (new analytics mode and event). [0002](../0002-syntax-rush-mode/index.md) AC-23 ("WPM and accuracy are not stored": Syntax Rush runs now add their typing counts to a shared running total, see AC-23 here).
+**Amended by**: [0006](../0006-library-mode/index.md) (AC-24: Avg WPM and Avg Accuracy now also cover Library, and the caption changes; the `WordRushScreen` typing body moves into a shared `TypingScreen`, with no change in Word Rush behavior)
 **Amended**: 2026-11-30, matched to the build: points are 0.4 per correct character, rounded to the nearest whole point (AC-18, API surface, Consequences), and the results screen's second button is "Back to Menu" (AC-20). No behavior beyond what was built changed.
 
 ## Summary

@@ -3,10 +3,11 @@ import { BookMedallion } from '../../components/BookMedallion'
 import { Button } from '../../components/Button'
 import { ArrowLeftIcon, PlayIcon } from '../../components/icons'
 import { findBook } from '../../constants/books'
-import { chapterText } from '../../engine/library'
+import { bookProgressChars, chapterAction } from '../../engine/library'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
 import { keyboardGateNote, useCanPlaySyntaxRush } from './useCanPlaySyntaxRush'
+import { useOpenChapter } from './useOpenChapter'
 
 /**
  * How long the buttons ignore input after the screen appears, in ms. Same rule
@@ -30,10 +31,13 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** Results of a finished Library chapter (spec 0006, AC-17). */
+/** Results of a finished Library chapter (spec 0006, AC-17), or of a replay (spec 0008, AC-15, AC-16). */
 export function LibraryResults() {
   const result = useGameStore((state) => state.lastLibraryResult)
-  const startLibraryGame = useGameStore((state) => state.startLibraryGame)
+  const library = useGameStore((state) => state.library)
+  const badges = useGameStore((state) => state.libraryBadges)
+  // Next chapter loads the chapter first (spec 0007, AC-8, AC-9).
+  const { open, opening, errorFor } = useOpenChapter()
   const resetToMenu = useGameStore((state) => state.resetToMenu)
   const canPlay = useCanPlaySyntaxRush()
 
@@ -47,9 +51,23 @@ export function LibraryResults() {
   if (!result || !book) return null
 
   // The book bar: every chapter up to and including this one is done.
-  const lengths = book.chapters.map((chapter) => chapterText(chapter).length)
+  const lengths = book.chapters.map((chapter) => chapter.length)
+  const busy = opening !== null
+  const loadError = errorFor(book.id)
   const total = lengths.reduce((sum, length) => sum + length, 0)
-  const done = lengths.slice(0, result.chapterIndex + 1).reduce((sum, length) => sum + length, 0)
+  // After a saved read, every chapter up to this one is done. A replay leaves the
+  // saved place where it was, so the bar shows that place instead.
+  const done = result.replay
+    ? badges[book.id] && !library[book.id]
+      ? total
+      : bookProgressChars(library[book.id], book).done
+    : lengths.slice(0, result.chapterIndex + 1).reduce((sum, length) => sum + length, 0)
+
+  // The next button (spec 0008, AC-16), from the chapter after this one.
+  const next = result.bookFinished ? undefined : book.chapters[result.chapterIndex + 1]
+  const nextAction = next ? chapterAction(library, badges, book, next.id) : 'locked'
+  const nextLabel =
+    nextAction === 'replay' || !result.replay ? 'Next chapter' : `Continue chapter ${result.chapterIndex + 2}`
 
   return (
     <ScreenFrame>
@@ -104,34 +122,44 @@ export function LibraryResults() {
             <div className="h-full rounded-full bg-accent" style={{ width: `${(done / total) * 100}%` }} />
           </div>
           <span className="text-sm text-muted tabular-nums">
-            Chapter {result.chapterIndex + 1} of {result.chapterCount} done
+            {result.replay
+              ? `Chapter ${result.chapterIndex + 1} of ${result.chapterCount}, read again`
+              : `Chapter ${result.chapterIndex + 1} of ${result.chapterCount} done`}
           </span>
         </div>
       </div>
 
       <div className="flex w-full flex-col gap-3">
         {/* No autoFocus on purpose: a key still held from the chapter must not land on a button. */}
-        {!result.bookFinished && (
+        {next && nextAction !== 'locked' && (
           <>
             <Button
-              aria-disabled={!canPlay}
-              aria-describedby={canPlay ? undefined : 'library-results-gate'}
-              className={canPlay ? '' : 'cursor-not-allowed opacity-50'}
-              onClick={() => inputReady && canPlay && startLibraryGame(book.id)}
+              aria-disabled={!canPlay || busy || undefined}
+              aria-busy={busy || undefined}
+              aria-describedby={[!canPlay && 'library-results-gate', loadError && 'library-results-error'].filter(Boolean).join(' ') || undefined}
+              className={canPlay && !busy ? '' : 'cursor-not-allowed opacity-50'}
+              onClick={() => {
+                if (inputReady && canPlay && !busy) void open(book.id, nextAction === 'replay' ? next.id : undefined)
+              }}
             >
               <PlayIcon />
-              Next chapter
+              {busy ? 'Opening...' : nextLabel}
             </Button>
             {!canPlay && (
               <p id="library-results-gate" className="text-sm text-muted">
                 {keyboardGateNote('Library')}
               </p>
             )}
+            {loadError && (
+              <p id="library-results-error" role="alert" className="text-sm font-medium text-danger">
+                {loadError}
+              </p>
+            )}
           </>
         )}
         <Button variant="secondary" onClick={() => inputReady && resetToMenu()}>
           <ArrowLeftIcon className="size-4" />
-          Back to Library
+          Back to chapters
         </Button>
       </div>
     </ScreenFrame>

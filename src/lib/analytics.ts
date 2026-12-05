@@ -124,6 +124,7 @@ export function trackLibraryGameOver(result: LibraryResult): void {
     seconds: Math.floor(result.seconds),
     book_id: result.bookId,
     chapter_id: result.chapterId,
+    replay: result.replay,
   })
 }
 
@@ -135,6 +136,11 @@ export function trackLibraryBookFinished(bookId: string, wpm: number, accuracy: 
 /** The player abandoned a book in progress. `percent` is the chapter percent shown on its row. */
 export function trackLibraryBookAbandoned(bookId: string, chapterId: string, percent: number): void {
   track('library_book_abandoned', { book_id: bookId, chapter_id: chapterId, percent })
+}
+
+/** A chapter's text could not be loaded (spec 0007, AC-17). `attempt` counts tries for that chapter, from 1. A failed prefetch sends nothing. */
+export function trackLibraryChapterLoadFailed(bookId: string, chapterId: string, attempt: number): void {
+  track('library_chapter_load_failed', { book_id: bookId, chapter_id: chapterId, attempt })
 }
 
 /** The player pressed the disabled Library button on a device that fails the keyboard gate. */

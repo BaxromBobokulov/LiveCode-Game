@@ -4,9 +4,9 @@ import { GAMES, launchStateFor } from './games'
 const byId = (id: string) => GAMES.find((game) => game.id === id)!
 
 describe('game registry (spec 0004, AC-13)', () => {
-  // Rewritten by spec 0006 (AC-3): Library is the fourth game.
-  it('lists Classic Runner, Syntax Rush, Word Rush and Library in that order', () => {
-    expect(GAMES.map((game) => game.id)).toEqual(['classic', 'syntax', 'word-rush', 'library'])
+  // Rewritten by spec 0006 (AC-3), then 2026-12-05: Library leads the list.
+  it('lists Library, Classic Runner, Syntax Rush and Word Rush in that order', () => {
+    expect(GAMES.map((game) => game.id)).toEqual(['library', 'classic', 'syntax', 'word-rush'])
   })
 })
 

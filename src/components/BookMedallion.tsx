@@ -3,7 +3,7 @@ import { BookIcon, LockIcon } from './icons'
 
 // A book's badge as a round tile (spec 0006, AC-19). Earned: a ring and a book
 // in the book's color. Not earned: a dashed ring, dimmed, with a lock.
-// Used in Settings, on Library rows and on the results screen.
+// Used in Settings, on the Library book covers and on the results screen.
 
 /** Full class names per color, so Tailwind sees each one. */
 const COLOR: Record<BadgeColor, { ring: string; text: string }> = {
@@ -17,9 +17,10 @@ const COLOR: Record<BadgeColor, { ring: string; text: string }> = {
 const SIZE = {
   sm: { tile: 'size-10', icon: 'size-5' },
   md: { tile: 'size-16', icon: 'size-8' },
+  lg: { tile: 'size-24', icon: 'size-12' },
 }
 
-export function BookMedallion({ color, earned, size = 'md' }: { color: BadgeColor; earned: boolean; size?: 'sm' | 'md' }) {
+export function BookMedallion({ color, earned, size = 'md' }: { color: BadgeColor; earned: boolean; size?: keyof typeof SIZE }) {
   const { tile, icon } = SIZE[size]
   return (
     <span

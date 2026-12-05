@@ -43,8 +43,9 @@ async function openPage() {
   const { findBook } = await import('../../constants/books')
   const { chapterText } = await import('../../engine/library')
   store = storeModule.useGameStore
-  store.getState().startLibraryGame(BOOK_ID)
-  text = chapterText(findBook(BOOK_ID)!.chapters[0])
+  await store.getState().startLibraryGame(BOOK_ID)
+  const book = findBook(BOOK_ID)!
+  text = chapterText(await book.loadChapter(book.chapters[0].id))
 
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -168,5 +169,39 @@ describe('LibraryScreen paragraphs (AC-26)', () => {
     const box = container.querySelector('[aria-hidden].font-mono')!
     expect(box.children).toHaveLength(4)
     expect(box.textContent?.match(/↵/g)).toHaveLength(3)
+  })
+})
+
+describe('LibraryScreen replay (spec 0008, AC-14)', () => {
+  it('starts a done chapter empty, quits with "Quit to Chapters", banks points, and keeps the saved place', async () => {
+    // Finish chapter 1 in the saved read, so the place moves to chapter 2.
+    typeText(text)
+    expect(store.getState().status).toBe('gameover')
+    expect(saved()).toMatchObject({ chapterId: 'chapter-2', typed: '' })
+    const pointsBefore = store.getState().totalScore
+    closePage()
+
+    // Replay chapter 1.
+    expect(await store.getState().startLibraryGame(BOOK_ID, { chapterId: 'chapter-1' })).toBe('started')
+    const { LibraryScreen } = await import('./LibraryScreen')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => {
+      root.render(createElement(StrictMode, null, createElement(LibraryScreen)))
+    })
+    expect(container.textContent).toContain('Chapter 1 (1 of 3)')
+    expect(hintText()).toBe('Start typing')
+
+    typeText(text.slice(0, 25))
+    act(() => press('Escape'))
+    const quit = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Quit to Chapters'))!
+    expect(container.textContent).not.toContain('Save and Quit')
+    act(() => quit.click())
+
+    expect(store.getState().status).toBe('menu')
+    expect(store.getState().totalScore).toBe(pointsBefore + 10)
+    expect(saved()).toMatchObject({ chapterId: 'chapter-2', typed: '' })
+    expect(store.getState().libraryReplay).toBeNull()
   })
 })

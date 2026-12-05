@@ -1,66 +1,68 @@
+import kechaVaKunduzCover from '../assets/books/kecha-va-kunduz-cover.webp'
+import otkanKunlarCover from '../assets/books/otkan-kunlar-cover.webp'
+import { LIBRARY_BOOKS } from 'virtual:library-books'
 import { placeholderChapters } from '../engine/library'
 
-// The Library books (spec 0006, AC-1). Each book follows its source's own
-// chapters, typed in array order. A chapter's typing text is its paragraphs
-// joined by one space (`chapterText` in engine/library.ts).
+// The Library books (spec 0006, AC-1; split by spec 0007). Each book follows
+// its source's own chapters, typed in array order. A chapter's typing text is
+// its paragraphs joined by one space (`chapterText` in engine/library.ts).
+//
+// What loads when (spec 0007): this file holds only each chapter's id, title
+// and length, which the shelf and the progress math need. The text itself is
+// fetched by `loadChapter` when a chapter is opened. Never import chapter text
+// here or anywhere the dashboard imports: `npm run build` fails if a book's
+// text lands in the first download (scripts/check-book-bundle.mjs).
+//
+// Real books: `src/content/books/<book-id>.json`, read by the Vite plugin in
+// `vite/libraryBooksPlugin.ts` (chapters with `number: null`, like a foreword,
+// are skipped). To give a placeholder book real text, add its JSON file and
+// change its line below to `...bookContent('<book-id>')`.
 //
 // Rules for the text (checked by books.test.ts, AC-2): plain ASCII letters
 // for `en` and `uz` (Uzbek writes oʻ, gʻ and the tutuq belgisi with the plain
 // apostrophe '), Cyrillic for `ru`. No quote marks, em dashes, `ʻ` or `…`.
 //
 // Book ids and chapter ids are permanent once shipped: saved progress is
-// keyed by them. To add chapters, add entries to a book's `chapters` array
-// with new ids; existing ids must never change.
+// keyed by them. To add chapters, add entries with new ids; existing ids must
+// never change.
 
 export type BadgeColor = 'accent' | 'gold' | 'violet' | 'teal' | 'success'
 
-export type Chapter = {
+/** What is always loaded about a chapter (spec 0007). */
+export type ChapterMeta = {
   id: string
   /** Display only; not checked against the character set. */
   title: string
-  paragraphs: readonly string[]
+  /** `chapterText(paragraphs).length` of the loaded chapter. Saves are checked against it. */
+  length: number
 }
 
-export type Book = {
+/** A book's chapters: metadata now, text on demand. */
+export type BookContent = {
+  chapters: readonly ChapterMeta[]
+  /** The chapter's paragraphs. Rejects when the chunk cannot be fetched or the id is unknown. */
+  loadChapter: (chapterId: string) => Promise<readonly string[]>
+}
+
+export type Book = BookContent & {
   id: string
   title: string
   author: string
   language: 'en' | 'ru' | 'uz'
   color: BadgeColor
-  chapters: readonly Chapter[]
+  /**
+   * Cover art, 2:3 portrait (the carousel card's shape). Books without one
+   * show the placeholder cover: the color tint and the title or badge.
+   */
+  coverImage?: string
 }
 
-/**
- * O'tkan kunlar, Abdulla Qodiriy (1926). Public domain (the author died in
- * 1938). Source: the Uzbek Wikisource transcription.
- *
- * A starter set of 3 chapters, not the whole novel. Chapter ids follow the
- * novel's own chapter numbers (`bob-25` is chapter 25), so chapters added
- * later, before or after these, never change an existing id.
- */
-const OTKAN_KUNLAR_CHAPTERS: readonly Chapter[] = [
-  {
-    id: 'bob-25',
-    title: '25. Unutmaysizmi?..',
-    paragraphs: [
-      "Bu gal o'z odatidan o'n kunlar chamasi kechikkani uchun, balki kutib o'lturgandir, deb o'ylab haligi yurak o'ynog'isi tag'in ham kuchaydi va yo'lakdan mehmonxona havlisiga chiqgach, ixtiyorsiz otining bo'yniga suyalib to'xtamoqqa majbur bo'ldi. Bu burilish ma'nosiga Otabek allaqachon tushunib qolgan, bu o'zining kechikib uni zoriqdirgani uchun edi. Kechikish uchun bunchalik araz qilgan bu go'zalning kundash uchun qandog' holga tushmog'i ma'lum edi. Otabek tamom bir esankirashda qoldi. Otabekning kirib o'lturganiga bir necha daqiqa fursat o'tkan bo'lsa ham hamon Kumush uydan chiqmadi, arazini qattig' ushlagancha o'lturib oldi.",
-    ],
-  },
-  {
-    id: 'bob-32',
-    title: '32. Unutolmasa nima qilsin',
-    paragraphs: [
-      "Shuning uchun Otabekning qayg'ulik hollari, uyqusiz mutolaada o'tkan tunlari va umuman undagi o'zgarishlar bu to'g'rida Hasanalini o'ylatsa-da, sababini so'rashga botirligi yetmas va so'rashni ham foydasiz deb bilar edi. Otabek tashakkur etkansimon Hasanaliga kulib qaradi va o'zining bu ketishidan rizosizlik bildirgan kabi entikib tin oldi. Hasanali so'zni urintirib Otabekni o'z holiga qo'ymas edi.",
-    ],
-  },
-  {
-    id: 'bob-45',
-    title: '45. Maktub',
-    paragraphs: [
-      "Yusuf savdosida beqaror Zulayho ismidan, Majnun ishqida yig'lagan Layli otidan sizga boshimdagi sochlarimning tuklaricha behad salom. Mendan haddu hisobsiz gunoh, sizdan kechirish. O'tkan ishga salavot.",
-    ],
-  },
-]
+/** A real book's chapters from `src/content/books/<bookId>.json`. */
+function bookContent(bookId: string): BookContent {
+  const content = LIBRARY_BOOKS[bookId]
+  if (!content) throw new Error(`Missing book text: src/content/books/${bookId}.json`)
+  return content
+}
 
 export const BOOKS: readonly Book[] = [
   {
@@ -69,15 +71,25 @@ export const BOOKS: readonly Book[] = [
     author: 'Abdulla Qodiriy',
     language: 'uz',
     color: 'gold',
-    chapters: OTKAN_KUNLAR_CHAPTERS,
+    coverImage: otkanKunlarCover,
+    // O'tkan kunlar, Abdulla Qodiriy (1926), public domain. Source: the Uzbek
+    // Wikisource export (CC BY-SA 3.0 / GNU FDL). 57 chapters, `bob-01` to
+    // `bob-57`; the foreword is left out so "Chapter 25 of 57" is chapter 25.
+    ...bookContent('otkan-kunlar'),
   },
   {
-    id: 'mahbub-ul-qulub',
-    title: 'Mahbub ul-qulub',
-    author: 'Alisher Navoiy',
+    id: 'kecha-va-kunduz',
+    title: 'Kecha va kunduz',
+    author: "Abdulhamid Cho'lpon",
     language: 'uz',
     color: 'teal',
-    chapters: placeholderChapters('Mahbub ul-qulub', 'uz', 3, 4),
+    coverImage: kechaVaKunduzCover,
+    // Kecha va kunduz, Abdulhamid Cho'lpon (1936), public domain. Source: the
+    // Uzbek Wikisource export (CC BY-SA 3.0 / GNU FDL). 20 chapters, `bob-01`
+    // to `bob-20`, titled "1-bob" and so on. Chapters 5, 10 and 12 are over
+    // LIBRARY_MAX_CHAPTER_CHARS, so the plugin serves them as parts
+    // (`bob-10-1`, "10-bob, 1-qism"): 25 chapters in the list.
+    ...bookContent('kecha-va-kunduz'),
   },
   {
     id: 'christmas-carol',
@@ -85,7 +97,7 @@ export const BOOKS: readonly Book[] = [
     author: 'Charles Dickens',
     language: 'en',
     color: 'accent',
-    chapters: placeholderChapters('A Christmas Carol', 'en', 3, 4),
+    ...placeholderChapters('A Christmas Carol', 'en', 3, 4),
   },
   {
     id: 'study-in-scarlet',
@@ -93,7 +105,7 @@ export const BOOKS: readonly Book[] = [
     author: 'Arthur Conan Doyle',
     language: 'en',
     color: 'violet',
-    chapters: placeholderChapters('A Study in Scarlet', 'en', 3, 4),
+    ...placeholderChapters('A Study in Scarlet', 'en', 3, 4),
   },
   {
     id: 'chekhov-stories',
@@ -101,7 +113,7 @@ export const BOOKS: readonly Book[] = [
     author: 'Антон Чехов',
     language: 'ru',
     color: 'success',
-    chapters: placeholderChapters('Рассказы', 'ru', 3, 4),
+    ...placeholderChapters('Рассказы', 'ru', 3, 4),
   },
 ]
 

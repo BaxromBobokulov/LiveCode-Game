@@ -18,7 +18,7 @@ Desktop, keyboard gate passing, unless noted. Start from a clean `localStorage` 
 
 - [x] Home shows a fourth hero slide and card "Library" after Word Rush; the hero button reads "Open Library"; the card shows "0 / 5 books finished" → AC-3, AC-22
 - [x] Press the Library card (and, separately, the hero button): the Library view opens inside the dashboard, no run starts, Games is marked current in the sidebar and the bottom bar, the screen reader `h1` reads "LiveCode Runner, Library" → AC-4, AC-5
-- [x] Library view shows the heading, the line about the exact place, Back to Home, and "0 of 3 reading slots used"; "Continue reading" is hidden; "All books" lists 5 books in order with language chips (O'zbek, English, Русский) → AC-6
+- [ ] Library view (amended 2026-12-05): the carousel shows the "Library" heading with no "N of 3 reading slots used" counter and no "Continue reading" row, even with books in progress; opening a book shows the counter ("0 of 3 reading slots used") in the header of its chapter list; with 3 books in progress, a fourth book's chapter list dims its main button and shows the 3 book note → AC-6, AC-8
 - [x] Start O'tkan kunlar: the label reads "O'tkan kunlar · 25. Unutmaysizmi?.. (1 of 3)" and "Start typing" shows → AC-7, AC-10, AC-11
 - [x] Type with a Uzbek layout apostrophe (`ʻ` or `’`): it is placed as `'` and counts as correct → AC-12
 - [x] Type a Cyrillic letter in this `uz` book: the hint "Switch to an English or Uzbek Latin keyboard layout" shows once for about 3 s, and the letter counts as wrong → AC-12

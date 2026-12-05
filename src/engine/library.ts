@@ -1,5 +1,7 @@
 import { LIBRARY_MAX_IN_PROGRESS } from '../constants/game'
-import type { Book, Chapter } from '../constants/books'
+import type { Book, BookContent, ChapterMeta } from '../constants/books'
+import { joinParagraphs } from './bookText'
+export { sourceParagraphs } from './bookText'
 import { addTypingRun, averageAccuracy, averageWpm } from './progress'
 import type {
   BookProgress,
@@ -58,15 +60,15 @@ export function libraryTextProblems(text: string, language: Language): string[] 
 }
 
 /** The text typed for a chapter: its paragraphs joined by one space. */
-export function chapterText(chapter: Chapter): string {
-  return chapter.paragraphs.join(' ')
+export function chapterText(paragraphs: readonly string[]): string {
+  return joinParagraphs(paragraphs)
 }
 
-/** Where each paragraph starts in `chapterText(chapter)`. Always starts with 0. */
-export function paragraphStarts(chapter: Chapter): number[] {
+/** Where each paragraph starts in `chapterText(paragraphs)`. Always starts with 0. */
+export function paragraphStarts(paragraphs: readonly string[]): number[] {
   const starts: number[] = []
   let at = 0
-  for (const paragraph of chapter.paragraphs) {
+  for (const paragraph of paragraphs) {
     starts.push(at)
     at += paragraph.length + 1
   }
@@ -92,14 +94,25 @@ const PLACEHOLDER: Record<Language, { chapterTitle: (c: number) => string; parag
   },
 }
 
-/** `chapters` placeholder chapters of `paragraphs` paragraphs each, ids `chapter-1` and up. */
-export function placeholderChapters(title: string, language: Language, chapters: number, paragraphs: number): Chapter[] {
+/**
+ * `chapters` placeholder chapters of `paragraphs` paragraphs each, ids `chapter-1`
+ * and up, in the same shape as a real book (spec 0007, AC-15). The loader
+ * resolves at once: placeholder text is tiny and needs no chunk of its own.
+ */
+export function placeholderChapters(title: string, language: Language, chapters: number, paragraphs: number): BookContent {
   const template = PLACEHOLDER[language]
-  return Array.from({ length: chapters }, (_, ci) => ({
-    id: `chapter-${ci + 1}`,
-    title: template.chapterTitle(ci + 1),
-    paragraphs: Array.from({ length: paragraphs }, (_, pi) => template.paragraph(title, ci + 1, pi + 1)),
-  }))
+  const texts = new Map<string, readonly string[]>()
+  const metas: ChapterMeta[] = Array.from({ length: chapters }, (_, ci) => {
+    const id = `chapter-${ci + 1}`
+    const chapterParagraphs = Array.from({ length: paragraphs }, (_, pi) => template.paragraph(title, ci + 1, pi + 1))
+    texts.set(id, chapterParagraphs)
+    return { id, title: template.chapterTitle(ci + 1), length: chapterText(chapterParagraphs).length }
+  })
+  const loadChapter = (chapterId: string) => {
+    const found = texts.get(chapterId)
+    return found ? Promise.resolve(found) : Promise.reject(new Error(`Unknown chapter: ${chapterId}`))
+  }
+  return { chapters: metas, loadChapter }
 }
 
 // --- Keys (AC-12) ---
@@ -147,10 +160,10 @@ export function bookState(
 }
 
 /** A fresh entry at the start of `chapter`, keeping the book's totals. */
-function freshEntry(chapter: Chapter, totals: TypingTotals): BookProgress {
+function freshEntry(chapter: ChapterMeta, totals: TypingTotals): BookProgress {
   return {
     chapterId: chapter.id,
-    length: chapterText(chapter).length,
+    length: chapter.length,
     typed: '',
     correctKeys: 0,
     totalKeys: 0,
@@ -181,12 +194,11 @@ export function abandonBook(progress: LibraryProgress, bookId: string): LibraryP
  * Unknown chapter: the first chapter, from zero. Edited chapter (the saved
  * length differs, or more is typed than the text holds): that chapter, from zero.
  */
-function chapterBaseline(entry: BookProgress, book: Book): { chapter: Chapter; index: number; valid: boolean } {
+function chapterBaseline(entry: BookProgress, book: Book): { chapter: ChapterMeta; index: number; valid: boolean } {
   const found = book.chapters.findIndex((chapter) => chapter.id === entry.chapterId)
   if (found === -1) return { chapter: book.chapters[0], index: 0, valid: false }
   const chapter = book.chapters[found]
-  const length = chapterText(chapter).length
-  const valid = entry.length === length && entry.typed.length <= length
+  const valid = entry.length === chapter.length && entry.typed.length <= chapter.length
   return { chapter, index: found, valid }
 }
 
@@ -194,12 +206,52 @@ function chapterBaseline(entry: BookProgress, book: Book): { chapter: Chapter; i
 export function resumeChapter(
   entry: BookProgress,
   book: Book,
-): { chapter: Chapter; index: number; resume: ChapterSnapshot } {
+): { chapter: ChapterMeta; index: number; resume: ChapterSnapshot } {
   const { chapter, index, valid } = chapterBaseline(entry, book)
   const resume = valid
     ? { typed: entry.typed, correctKeys: entry.correctKeys, totalKeys: entry.totalKeys, seconds: entry.seconds }
     : EMPTY_SNAPSHOT
   return { chapter, index, resume }
+}
+
+/**
+ * The chapter that Start, Continue, Read again or Next chapter opens for this
+ * book (spec 0007): the saved place, or the first chapter when the book is not
+ * in progress. Metadata only, so it can run before any text is loaded.
+ */
+export function chapterToOpen(progress: LibraryProgress, book: Book): ChapterMeta {
+  return resumeChapter(startBook(progress, book)[book.id], book).chapter
+}
+
+// --- Chapter list (spec 0008) ---
+
+/** A chapter on the book's chapter list (spec 0008, AC-1). */
+export type ChapterStatus = 'done' | 'current' | 'locked'
+
+/** What pressing a chapter on the list does (spec 0008, AC-2). */
+export type ChapterAction = 'resume' | 'start' | 'replay' | 'locked'
+
+/**
+ * One status per chapter, in order (spec 0008, AC-1). Nothing about this is
+ * stored: a player only ever moves forward, so the saved chapter is the
+ * farthest one reached. Chapters before it are done, it is current, and
+ * chapters after it are locked, unless the book has its badge, which opens
+ * every chapter. A stale saved chapter counts as chapter 1, like resuming does.
+ */
+export function chapterStatuses(progress: LibraryProgress, badges: LibraryBadges, book: Book): ChapterStatus[] {
+  const finished = has(badges, book.id)
+  const current = has(progress, book.id) ? resumeChapter(progress[book.id], book).index : finished ? -1 : 0
+  return book.chapters.map((_, i) => (i < current ? 'done' : i === current ? 'current' : finished ? 'done' : 'locked'))
+}
+
+/** What pressing this chapter does (spec 0008, AC-2). An unknown chapter is `'locked'`. */
+export function chapterAction(progress: LibraryProgress, badges: LibraryBadges, book: Book, chapterId: string): ChapterAction {
+  const index = book.chapters.findIndex((chapter) => chapter.id === chapterId)
+  if (index === -1) return 'locked'
+  const status = chapterStatuses(progress, badges, book)[index]
+  if (status === 'done') return 'replay'
+  if (status === 'locked') return 'locked'
+  return has(progress, book.id) ? 'resume' : 'start'
 }
 
 // --- Saving (AC-14) ---
@@ -209,16 +261,19 @@ export function resumeChapter(
  * adds. Points are banked up to the most correct characters ever saved for
  * this chapter, so deleting and typing again earns nothing twice. Every delta
  * is 0 or more, and the same snapshot twice gives 0 the second time.
+ *
+ * `text` is the loaded text of the chapter `resumeChapter(entry, book)` points
+ * to (spec 0007): the caller loads it, this function never does.
  */
 export function applySave(
   entry: BookProgress,
   book: Book,
+  text: string,
   snapshot: ChapterSnapshot,
 ): { entry: BookProgress; pointsGained: number; run: TypingRun } {
   const { chapter, valid } = chapterBaseline(entry, book)
   // A stale entry (unknown or edited chapter) counts from zero, keeping the book's totals.
   const base = valid ? entry : freshEntry(chapter, entry.totals)
-  const text = chapterText(chapter)
   const typed = snapshot.typed.slice(0, text.length)
 
   const newBest = Math.max(base.bestCorrect, correctChars(text, typed))
@@ -237,7 +292,7 @@ export function applySave(
   return {
     entry: {
       chapterId: chapter.id,
-      length: text.length,
+      length: chapter.length,
       typed,
       correctKeys,
       totalKeys,
@@ -284,7 +339,7 @@ export function booksFinished(badges: LibraryBadges, books: readonly Book[]): nu
 
 /** Characters done across the whole book (finished chapters plus the typed part), and the book's total. */
 export function bookProgressChars(entry: BookProgress | undefined, book: Book): { done: number; total: number } {
-  const lengths = book.chapters.map((chapter) => chapterText(chapter).length)
+  const lengths = book.chapters.map((chapter) => chapter.length)
   const total = lengths.reduce((sum, length) => sum + length, 0)
   if (!entry) return { done: 0, total }
   const { index, resume } = resumeChapter(entry, book)

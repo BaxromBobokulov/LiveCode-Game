@@ -41,6 +41,19 @@ export type GameInfo = {
 }
 
 export const GAMES: readonly GameInfo[] = [
+  // First on the dashboard (2026-12-05). Opens the Library view instead of
+  // starting a run (spec 0006, AC-3, AC-4).
+  {
+    id: 'library',
+    title: 'Library',
+    category: 'Typing Games',
+    tagline: 'Type your way through classic books, one chapter at a time.',
+    art: startMascot,
+    background: libraryHero,
+    backgroundScrim: 'strong',
+    built: true,
+    needsKeyboard: true,
+  },
   {
     id: 'classic',
     title: 'Classic Runner',
@@ -68,18 +81,6 @@ export const GAMES: readonly GameInfo[] = [
     tagline: 'Type the whole passage. No timer, no lives, just you and the keys.',
     art: startMascot,
     background: wordRushHero,
-    built: true,
-    needsKeyboard: true,
-  },
-  // Opens the Library view instead of starting a run (spec 0006, AC-3, AC-4).
-  {
-    id: 'library',
-    title: 'Library',
-    category: 'Typing Games',
-    tagline: 'Type your way through classic books, one chapter at a time.',
-    art: startMascot,
-    background: libraryHero,
-    backgroundScrim: 'strong',
     built: true,
     needsKeyboard: true,
   },

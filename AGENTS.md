@@ -112,6 +112,9 @@ src/
     collision.ts        hit detection between mascot and obstacles
     score.ts            score calculation
     library.ts          Library rules: chapter text, resume, 3 book limit (LIBRARY_MAX_IN_PROGRESS)
+    bookText.ts         book source text to typeable paragraphs (sourceParagraphs) + long chapter splitting (splitParagraphs); no imports
+  content/
+    books/              real book text, one <book-id>.json per book (see "Library book text" below)
   store/
     gameStore.ts       Zustand: status ('menu' | 'playing' | 'paused' | 'gameover'), score, bestScore
   assets/
@@ -124,6 +127,12 @@ src/
     game.ts             gravity, jump force, base speed, speed-up rate, spawn interval range
     books.ts            Library books and chapters (BOOKS, findBook)
 ```
+
+Library book text (specs 0006, 0007):
+- Real books live in `src/content/books/<book-id>.json` and are read at build time by `vite/libraryBooksPlugin.ts` (tests in `vite/`, which Vitest also runs). The dashboard gets only chapter ids, titles and lengths; each chapter's text is its own chunk, loaded when opened. Never import chapter text anywhere the dashboard imports: `npm run build` fails if it lands in the first download (`scripts/check-book-bundle.mjs`). To make a placeholder book real, add its JSON and change its line in `books.ts` to `...bookContent('<book-id>')`.
+- Leave the source JSON as published. `sourceParagraphs` in `bookText.ts` cleans it for typing (dashes, quotes, `…` to `...`, Wikisource footnotes); the `books.test.ts` character check catches anything it misses.
+- A chapter over `LIBRARY_MAX_CHAPTER_CHARS` (30000) is split into parts by the plugin, never by hand: ids `<chapter id>-<n>` (`bob-10-1`), titles `<title>, <label>` with the label per book language (`uz` `<n>-qism`, `en` `part <n>`, `ru` `часть <n>`). Exact scheme: spec 0006 AC-2, *Long chapters*.
+- Book, chapter and part ids are saved progress keys, permanent once shipped. For a shipped book, changing the limit, the cutting rule, or a split chapter's text can rename or move parts, so plan for existing saves first.
 
 Dashboard scroll area: the main scroll container in `DashboardShell.tsx` must keep `position: relative`. Without it, absolute children (every `sr-only` label) escape to the page, stretch it past the content and add a second scrollbar on phones.
 

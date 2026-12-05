@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { ArrowRightIcon, ChartIcon, GamepadIcon, GearIcon, HomeIcon, InfoIcon } from '../../components/icons'
-import trophy from '../../assets/trophy.png'
+import trophy from '../../assets/trophy.webp'
 import settingsBg from '../../assets/game/settings-bg.webp'
+import chooseBookBg from '../../assets/game/choose-book-hero.webp'
 import { trackModeAvailable } from '../../lib/analytics'
 import { useCanPlaySyntaxRush } from '../game/useCanPlaySyntaxRush'
 import { useGameStore } from '../../store/gameStore'
@@ -28,9 +29,23 @@ const NAV: { id: NavView; label: string; Icon: ComponentType<{ className?: strin
 ]
 
 export function DashboardShell() {
-  // Read once, at mount: a Library run (finished or quit) returns to the Library view.
+  // Read once, at mount: a Library run (finished or quit) returns to the Library view,
+  // on the chapter list of that run's book (spec 0008, AC-5).
   const [view, setView] = useState<View>(() => (useGameStore.getState().mode === 'library' ? 'library' : 'home'))
-  const nav = useMemo(() => ({ openView: setView }), [])
+  const [libraryBook, setLibraryBook] = useState<string | null>(() => {
+    const { mode, libraryBookId } = useGameStore.getState()
+    return mode === 'library' ? libraryBookId : null
+  })
+  // Opening Library from its card or hero always shows the carousel (spec 0008, AC-5).
+  const nav = useMemo(
+    () => ({
+      openView: (next: View) => {
+        if (next === 'library') setLibraryBook(null)
+        setView(next)
+      },
+    }),
+    [],
+  )
   // Library is not in the nav; while it is open, Games is marked current.
   const navCurrent: NavView = view === 'library' ? 'games' : view
 
@@ -41,11 +56,13 @@ export function DashboardShell() {
     trackModeAvailable(gateOnOpen.current)
   }, [])
 
-  // Every view shares one scroll area, so a new view starts at its top.
+  // Every view shares one scroll area, so a new view (or Library page) starts at
+  // its top. A layout effect, so it runs before a view's own effects scroll
+  // something into view (the chapter list, spec 0008, AC-4, AC-10).
   const scrollArea = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     scrollArea.current?.scrollTo({ top: 0 })
-  }, [view])
+  }, [view, libraryBook])
 
   const current = NAV.find((item) => item.id === navCurrent)!
   const title = view === 'library' ? 'Library' : current.label
@@ -53,8 +70,10 @@ export function DashboardShell() {
   return (
     <DashboardNavContext.Provider value={nav}>
     <div className="flex h-full">
-      {/* Sidebar, lg and wider (AC-5). */}
-      <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-line bg-surface/40 p-5 lg:flex">
+      {/* Sidebar, lg and wider (AC-5). A floating panel like the other cards: same
+          radius and border, inset from the window so the rounded corners show
+          (the top lines up with the content's pt-6). */}
+      <aside className="my-6 ml-6 hidden w-64 shrink-0 flex-col gap-8 overflow-y-auto overscroll-contain scrollbar-subtle rounded-3xl border border-line bg-surface/40 p-5 lg:flex">
         <Logo />
         <nav aria-label="Main">
           <ul className="flex flex-col gap-1.5">
@@ -102,6 +121,17 @@ export function DashboardShell() {
             <div className="absolute inset-0 bg-canvas/70" />
           </div>
         )}
+        {/* The Library book picker sits in the middle of a library hall. The picture is
+            darkest in the middle, where the carousel is; the scrim calms the bright
+            shelves at the sides and fades to the canvas at the top (header) and the
+            bottom (dots and buttons), so text stays readable. */}
+        {view === 'library' && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <img src={chooseBookBg} alt="" className="size-full object-cover object-bottom" />
+            <div className="absolute inset-0 bg-canvas/45" />
+            <div className="absolute inset-0 bg-linear-to-b from-canvas/85 via-transparent via-30% to-canvas/80" />
+          </div>
+        )}
 
         {/* Top bar, below lg. */}
         <header className="flex items-center border-b border-line px-5 py-4 lg:hidden">
@@ -119,7 +149,7 @@ export function DashboardShell() {
             {view === 'games' && <GamesView />}
             {view === 'settings' && <SettingsView />}
             {view === 'about' && <AboutView onGoHome={() => setView('home')} />}
-            {view === 'library' && <LibraryView onBack={() => setView('home')} />}
+            {view === 'library' && <LibraryView bookId={libraryBook} onOpenBook={setLibraryBook} />}
             {view !== 'library' && current.soon && <ComingSoonView title={current.label} onBack={() => setView('home')} />}
           </div>
         </div>

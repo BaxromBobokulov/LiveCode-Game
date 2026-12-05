@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Book, Chapter } from '../constants/books'
+import type { Book, ChapterMeta } from '../constants/books'
 import { LIBRARY_MAX_CHAPTER_CHARS } from '../constants/game'
 import {
   abandonBook,
@@ -8,8 +8,11 @@ import {
   bookState,
   booksFinished,
   canStartBook,
+  chapterAction,
   chapterPercent,
+  chapterStatuses,
   chapterText,
+  chapterToOpen,
   earnBadge,
   finishChapter,
   inProgressIds,
@@ -19,6 +22,7 @@ import {
   paragraphStarts,
   placeholderChapters,
   resumeChapter,
+  sourceParagraphs,
   startBook,
 } from './library'
 import type { BookProgress, ChapterSnapshot, LibraryProgress } from './types'
@@ -28,24 +32,31 @@ import { WORD_RUSH_KEY_RULES } from './wordRush'
 
 const ZERO = { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 }
 
-/** A chapter of one paragraph, `length` characters of "a". */
-const chapterOf = (id: string, length: number): Chapter => ({ id, title: id, paragraphs: ['a'.repeat(length)] })
+/** A test chapter: its metadata plus its text, which a real book only has after a load. */
+type TestChapter = ChapterMeta & { paragraphs: string[] }
 
-const makeBook = (id: string, chapters: Chapter[] = [chapterOf('c1', 100), chapterOf('c2', 100), chapterOf('c3', 100)]): Book => ({
+/** A chapter of one paragraph, `length` characters of "a". */
+const chapterOf = (id: string, length: number): TestChapter => ({ id, title: id, length, paragraphs: ['a'.repeat(length)] })
+
+const makeBook = (id: string, chapters: TestChapter[] = [chapterOf('c1', 100), chapterOf('c2', 100), chapterOf('c3', 100)]): Book => ({
   id,
   title: id,
   author: 'Someone',
   language: 'en',
   color: 'accent',
-  chapters,
+  chapters: chapters.map(({ id: chapterId, title, length }) => ({ id: chapterId, title, length })),
+  loadChapter: (chapterId) => {
+    const found = chapters.find((chapter) => chapter.id === chapterId)
+    return found ? Promise.resolve(found.paragraphs) : Promise.reject(new Error(chapterId))
+  },
 })
 
 const BOOK_A = makeBook('a')
 const BOOKS4 = [BOOK_A, makeBook('b'), makeBook('c'), makeBook('d')]
 
-const entryAt = (chapter: Chapter, overrides: Partial<BookProgress> = {}): BookProgress => ({
+const entryAt = (chapter: ChapterMeta, overrides: Partial<BookProgress> = {}): BookProgress => ({
   chapterId: chapter.id,
-  length: chapterText(chapter).length,
+  length: chapter.length,
   typed: '',
   correctKeys: 0,
   totalKeys: 0,
@@ -95,28 +106,60 @@ describe('libraryTextProblems (AC-2)', () => {
 
   it('a chapter over the limit is caught by length (the books test checks chapterText)', () => {
     const long = chapterOf('long', LIBRARY_MAX_CHAPTER_CHARS + 1)
-    expect(chapterText(long).length).toBeGreaterThan(LIBRARY_MAX_CHAPTER_CHARS)
+    expect(chapterText(long.paragraphs).length).toBeGreaterThan(LIBRARY_MAX_CHAPTER_CHARS)
   })
 })
 
 describe('chapterText and paragraphStarts (AC-26)', () => {
-  const chapter: Chapter = { id: 'x', title: 'x', paragraphs: ['Ab cd.', 'Ef.'] }
+  const paragraphs = ['Ab cd.', 'Ef.']
   it('joins paragraphs with one space and starts at 0', () => {
-    expect(chapterText(chapter)).toBe('Ab cd. Ef.')
-    expect(paragraphStarts(chapter)).toEqual([0, 7])
+    expect(chapterText(paragraphs)).toBe('Ab cd. Ef.')
+    expect(paragraphStarts(paragraphs)).toEqual([0, 7])
   })
 })
 
-describe('placeholderChapters', () => {
-  it('makes chapter-N ids with paragraphs that pass the language rules', () => {
+describe('sourceParagraphs (AC-2)', () => {
+  it('splits lines, drops empty lines and scene breaks', () => {
+    expect(sourceParagraphs('Birinchi.\n\n * * *\nIkkinchi.')).toEqual(['Birinchi.', 'Ikkinchi.'])
+  })
+
+  it('removes quote marks, brackets and the dialogue dash; other dashes become a hyphen', () => {
+    const raw = '— Salom, — dedi u «Otabek» (kulib) “ha”.'
+    expect(sourceParagraphs(raw)).toEqual(['Salom, - dedi u Otabek kulib ha.'])
+  })
+
+  it('turns non breaking spaces into spaces and tidies spaces before punctuation', () => {
+    expect(sourceParagraphs('bir ikki  uch ( izoh ) .')).toEqual(['bir ikki uch izoh.'])
+  })
+
+  it('keeps letters and the plain apostrophe', () => {
+    expect(sourceParagraphs("o'g'il ma'no")).toEqual(["o'g'il ma'no"])
+  })
+})
+
+describe('placeholderChapters (spec 0007, AC-15)', () => {
+  it('makes chapter-N ids whose loaded paragraphs pass the language rules and match the length', async () => {
     for (const language of ['en', 'uz', 'ru'] as const) {
-      const chapters = placeholderChapters(language === 'ru' ? 'Книга' : 'Book', language, 3, 4)
+      const { chapters, loadChapter } = placeholderChapters(language === 'ru' ? 'Книга' : 'Book', language, 3, 4)
       expect(chapters.map((c) => c.id)).toEqual(['chapter-1', 'chapter-2', 'chapter-3'])
       for (const chapter of chapters) {
-        expect(chapter.paragraphs).toHaveLength(4)
-        for (const paragraph of chapter.paragraphs) expect(libraryTextProblems(paragraph, language)).toEqual([])
+        const paragraphs = await loadChapter(chapter.id)
+        expect(paragraphs).toHaveLength(4)
+        expect(chapterText(paragraphs).length).toBe(chapter.length)
+        for (const paragraph of paragraphs) expect(libraryTextProblems(paragraph, language)).toEqual([])
       }
     }
+  })
+
+  it('rejects an unknown chapter id', async () => {
+    await expect(placeholderChapters('Book', 'en', 1, 1).loadChapter('nope')).rejects.toThrow()
+  })
+})
+
+describe('chapterToOpen (spec 0007)', () => {
+  it('is the first chapter for a book not in progress, and the saved chapter otherwise', () => {
+    expect(chapterToOpen({}, BOOK_A).id).toBe('c1')
+    expect(chapterToOpen({ a: entryAt(BOOK_A.chapters[1]) }, BOOK_A).id).toBe('c2')
   })
 })
 
@@ -218,35 +261,36 @@ describe('resumeChapter (AC-16)', () => {
 
 describe('applySave (AC-14)', () => {
   const chapter = BOOK_A.chapters[0]
+  const TEXT = 'a'.repeat(100)
 
   it('banks round(50 x 0.4) = 20 for 50 correct characters, and 0 for the same snapshot again', () => {
-    const first = applySave(entryAt(chapter), BOOK_A, snap('a'.repeat(50), 50, 50, 30))
+    const first = applySave(entryAt(chapter), BOOK_A, TEXT, snap('a'.repeat(50), 50, 50, 30))
     expect(first.pointsGained).toBe(20)
     expect(first.run).toEqual({ wpmChars: 50, seconds: 30, correctKeys: 50, totalKeys: 50 })
     expect(first.entry.bestCorrect).toBe(50)
     expect(first.entry.totals).toEqual({ wpmChars: 50, seconds: 30, correctKeys: 50, totalKeys: 50 })
 
-    const again = applySave(first.entry, BOOK_A, snap('a'.repeat(50), 50, 50, 30))
+    const again = applySave(first.entry, BOOK_A, TEXT, snap('a'.repeat(50), 50, 50, 30))
     expect(again.pointsGained).toBe(0)
     expect(again.run).toEqual(ZERO)
     expect(again.entry).toEqual(first.entry)
   })
 
   it('deleting 10 and typing them again earns no points, but the keys still count', () => {
-    const first = applySave(entryAt(chapter), BOOK_A, snap('a'.repeat(50), 50, 50, 30))
-    const retyped = applySave(first.entry, BOOK_A, snap('a'.repeat(50), 60, 60, 35))
+    const first = applySave(entryAt(chapter), BOOK_A, TEXT, snap('a'.repeat(50), 50, 50, 30))
+    const retyped = applySave(first.entry, BOOK_A, TEXT, snap('a'.repeat(50), 60, 60, 35))
     expect(retyped.pointsGained).toBe(0)
     expect(retyped.run.wpmChars).toBe(0)
     expect(retyped.run.totalKeys).toBe(10)
     expect(retyped.run.seconds).toBe(5)
 
-    const further = applySave(retyped.entry, BOOK_A, snap('a'.repeat(60), 70, 70, 40))
+    const further = applySave(retyped.entry, BOOK_A, TEXT, snap('a'.repeat(60), 70, 70, 40))
     expect(further.pointsGained).toBe(4)
   })
 
   it('never gives a negative delta, even for a snapshot smaller than what is saved', () => {
     const saved = entryAt(chapter, { typed: 'a'.repeat(20), correctKeys: 20, totalKeys: 25, seconds: 10, bestCorrect: 20 })
-    const smaller = applySave(saved, BOOK_A, snap('a'.repeat(5), 5, 5, 2))
+    const smaller = applySave(saved, BOOK_A, TEXT, snap('a'.repeat(5), 5, 5, 2))
     expect(smaller.run).toEqual(ZERO)
     expect(smaller.pointsGained).toBe(0)
     expect(smaller.entry.seconds).toBe(10)
@@ -255,14 +299,14 @@ describe('applySave (AC-14)', () => {
   })
 
   it('wrong characters count as keys, not as correct characters', () => {
-    const saved = applySave(entryAt(chapter), BOOK_A, snap('aab', 2, 3, 1))
+    const saved = applySave(entryAt(chapter), BOOK_A, TEXT, snap('aab', 2, 3, 1))
     expect(saved.entry.bestCorrect).toBe(2)
     expect(saved.run.totalKeys).toBe(3)
   })
 
   it('a stale entry counts from zero and keeps the book totals', () => {
     const stale = entryAt(chapter, { length: 1, bestCorrect: 90, seconds: 99, totals: { wpmChars: 7, seconds: 7, correctKeys: 7, totalKeys: 7 } })
-    const saved = applySave(stale, BOOK_A, snap('aaaa', 4, 4, 2))
+    const saved = applySave(stale, BOOK_A, TEXT, snap('aaaa', 4, 4, 2))
     expect(saved.run).toEqual({ wpmChars: 4, seconds: 2, correctKeys: 4, totalKeys: 4 })
     expect(saved.entry.length).toBe(100)
     expect(saved.entry.totals).toEqual({ wpmChars: 11, seconds: 9, correctKeys: 11, totalKeys: 11 })
@@ -321,5 +365,66 @@ describe('booksFinished, bookProgressChars, chapterPercent (AC-6, AC-22)', () =>
   it('rounds the chapter percent down', () => {
     expect(chapterPercent(1, 3)).toBe(33)
     expect(chapterPercent(0, 0)).toBe(0)
+  })
+})
+
+describe('chapterStatuses and chapterAction (spec 0008, AC-1, AC-2)', () => {
+  const badge = { earnedAt: '2026-12-04', wpm: 40, accuracy: 95 }
+  const [c1, c2, c3] = BOOK_A.chapters
+  const reading = (chapter: ChapterMeta, typed = ''): LibraryProgress => ({ a: entryAt(chapter, { typed }) })
+
+  it('a new book: chapter 1 is current, the rest are locked', () => {
+    expect(chapterStatuses({}, {}, BOOK_A)).toEqual(['current', 'locked', 'locked'])
+    expect(chapterAction({}, {}, BOOK_A, c1.id)).toBe('start')
+    expect(chapterAction({}, {}, BOOK_A, c2.id)).toBe('locked')
+  })
+
+  it('in progress at chapter 1, with or without typed text', () => {
+    expect(chapterStatuses(reading(c1), {}, BOOK_A)).toEqual(['current', 'locked', 'locked'])
+    expect(chapterAction(reading(c1, 'aaa'), {}, BOOK_A, c1.id)).toBe('resume')
+  })
+
+  it('in the middle: done before the saved chapter, locked after it', () => {
+    const progress = reading(c2, 'a'.repeat(10))
+    expect(chapterStatuses(progress, {}, BOOK_A)).toEqual(['done', 'current', 'locked'])
+    expect(chapterAction(progress, {}, BOOK_A, c1.id)).toBe('replay')
+    expect(chapterAction(progress, {}, BOOK_A, c2.id)).toBe('resume')
+    expect(chapterAction(progress, {}, BOOK_A, c3.id)).toBe('locked')
+  })
+
+  it('at the last chapter: everything before it is done', () => {
+    expect(chapterStatuses(reading(c3), {}, BOOK_A)).toEqual(['done', 'done', 'current'])
+  })
+
+  it('scales to a long book: chapter 20 of 57', () => {
+    const long = makeBook('long', Array.from({ length: 57 }, (_, i) => chapterOf(`bob-${i + 1}`, 100)))
+    const statuses = chapterStatuses({ long: entryAt(long.chapters[19]) }, {}, long)
+    expect(statuses.filter((s) => s === 'done')).toHaveLength(19)
+    expect(statuses.indexOf('current')).toBe(19)
+    expect(statuses.filter((s) => s === 'locked')).toHaveLength(37)
+  })
+
+  it('finished and not reading: every chapter is done and replays', () => {
+    expect(chapterStatuses({}, { a: badge }, BOOK_A)).toEqual(['done', 'done', 'done'])
+    expect(chapterAction({}, { a: badge }, BOOK_A, c1.id)).toBe('replay')
+    expect(chapterAction({}, { a: badge }, BOOK_A, c3.id)).toBe('replay')
+  })
+
+  it('finished and reading again: the badge opens the chapters after the saved one', () => {
+    const progress = reading(c2)
+    expect(chapterStatuses(progress, { a: badge }, BOOK_A)).toEqual(['done', 'current', 'done'])
+    expect(chapterAction(progress, { a: badge }, BOOK_A, c2.id)).toBe('resume')
+    expect(chapterAction(progress, { a: badge }, BOOK_A, c3.id)).toBe('replay')
+  })
+
+  it('a stale saved chapter id counts as chapter 1, like resuming', () => {
+    const progress = { a: entryAt({ id: 'gone', title: 'gone', length: 100 }) }
+    expect(chapterStatuses(progress, {}, BOOK_A)).toEqual(['current', 'locked', 'locked'])
+    expect(chapterAction(progress, {}, BOOK_A, c1.id)).toBe('resume')
+  })
+
+  it('another book in progress or finished changes nothing; an unknown chapter is locked', () => {
+    expect(chapterStatuses({ b: entryAt(c3) }, { b: badge }, BOOK_A)).toEqual(['current', 'locked', 'locked'])
+    expect(chapterAction({}, {}, BOOK_A, 'nope')).toBe('locked')
   })
 })

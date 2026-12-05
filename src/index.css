@@ -27,6 +27,17 @@
   }
 }
 
+/* A thin, quiet scrollbar for scroll boxes inside a page (the Library chapter list
+   and its book panel). The thumb uses the border color and brightens a little on
+   hover; the track stays clear. Visual only: scrolling itself is unchanged. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  &:hover {
+    scrollbar-color: color-mix(in oklab, var(--color-muted) 45%, transparent) transparent;
+  }
+}
+
 html,
 body,
 #root {

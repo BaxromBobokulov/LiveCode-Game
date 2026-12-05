@@ -7,6 +7,7 @@
 **Amended**: 2026-11-30 (later the same day), Settings and About are built and live: AC-2, AC-4 and the Summary changed, new AC-27 to AC-32; reasoning in rationale.md, "Amendment 2026-11-30: Settings and About"
 **Amended**: 2026-12-04, AC-10 gains a 500 ms grace (`HERO_CLICK_GRACE_MS`): Play Now ignores a press right after an automatic slide change, never after a manual one.
 **Amended by**: [0005](../0005-word-rush-mode/index.md) (Word Rush is built and keyboard gated: AC-8, AC-10, AC-13, AC-14; Your Progress gains Avg WPM and Avg Accuracy: AC-20; new `word_rush` analytics mode and event: AC-22)
+**Amended by**: [0006](../0006-library-mode/index.md) (AC-13: a fourth game entry, Library, which opens a dashboard view instead of starting a run)
 
 ## Summary
 

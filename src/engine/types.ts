@@ -206,6 +206,8 @@ export type LibraryResult = {
   points: number
   bookFinished: boolean
   badgeIsNew: boolean
+  /** A replay of a done chapter (spec 0008, AC-15): never finishes the book or earns a badge. */
+  replay: boolean
 }
 
 /** A finished Word Rush run, as the results screen and analytics show it. */

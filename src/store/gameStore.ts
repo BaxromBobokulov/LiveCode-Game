@@ -13,15 +13,17 @@ import { PASSAGES } from '../constants/passages'
 import { pickPassage, wordRushPoints, wordRushStats } from '../engine/wordRush'
 import { addTypingRun } from '../engine/progress'
 import { clearProgress } from '../lib/storage'
-import type { ChapterSnapshot, LibraryBadges, LibraryProgress, LibraryResult } from '../engine/types'
+import type { BookProgress, ChapterSnapshot, LibraryBadges, LibraryProgress, LibraryResult } from '../engine/types'
 import { getLibraryBadges, getLibraryProgress, setLibraryBadges, setLibraryProgress } from '../lib/storage'
-import { findBook, BOOKS } from '../constants/books'
+import { findBook, BOOKS, type Book } from '../constants/books'
 import {
   abandonBook as removeBook,
   applySave,
   canStartBook,
+  chapterAction,
   chapterPercent,
   chapterText,
+  chapterToOpen,
   earnBadge,
   finishChapter,
   localDateString,
@@ -31,6 +33,7 @@ import {
 import { correctChars } from '../engine/wordRush'
 import { averageAccuracy, averageWpm } from '../engine/progress'
 import { trackLibraryBookAbandoned, trackLibraryBookFinished, trackLibraryGameOver } from '../lib/analytics'
+import { trackLibraryChapterLoadFailed } from '../lib/analytics'
 
 /**
  * Saves Library progress or badges, dropping entries for books no longer in
@@ -38,6 +41,24 @@ import { trackLibraryBookAbandoned, trackLibraryBookFinished, trackLibraryGameOv
  */
 function knownOnly<T>(record: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([id]) => findBook(id)))
+}
+
+/**
+ * The loaded text of the entry's current chapter, or null when the loaded
+ * chapter is missing or is another chapter (spec 0007, AC-11). A run never
+ * loads text itself; it only uses what `startLibraryGame` loaded. `entry` is
+ * the book's saved entry, or the replay's own state (spec 0008).
+ */
+function loadedChapterText(loaded: LibraryChapter | null, entry: BookProgress, book: Book): string | null {
+  if (!loaded || loaded.bookId !== book.id) return null
+  if (resumeChapter(entry, book).chapter.id !== loaded.chapterId) return null
+  return chapterText(loaded.paragraphs)
+}
+
+/** The state a replay starts from: the chapter, nothing typed, zero totals (spec 0008, AC-13). */
+function replayStart(chapter: { id: string; length: number }): BookProgress {
+  const zero = { wpmChars: 0, seconds: 0, correctKeys: 0, totalKeys: 0 }
+  return { chapterId: chapter.id, length: chapter.length, typed: '', correctKeys: 0, totalKeys: 0, seconds: 0, bestCorrect: 0, totals: zero }
 }
 
 // Both best scores are read once, when the store is created. The total score
@@ -59,6 +80,12 @@ function addToTyping(totals: TypingTotals, run: TypingRun): TypingTotals {
   setTypingTotals(next)
   return next
 }
+
+/** The loaded text of the chapter a Library run is typing (spec 0007). */
+export type LibraryChapter = { bookId: string; chapterId: string; paragraphs: readonly string[] }
+
+/** What `startLibraryGame` did (spec 0007, AC-7 to AC-10). */
+export type LibraryStartResult = 'started' | 'blocked' | 'failed'
 
 type GameStore = {
   status: GameStatus
@@ -119,13 +146,29 @@ type GameStore = {
   libraryBadges: LibraryBadges
   /** The book of the current or last Library run. */
   libraryBookId: string | null
+  /**
+   * The text of the chapter being typed (spec 0007, AC-11). Set when a run
+   * starts, cleared when it ends. Saves and the chapter end use only this.
+   */
+  libraryChapter: LibraryChapter | null
+  /** The book whose chapter is loading, or null. Only one load at a time (spec 0007, AC-8). */
+  libraryOpening: string | null
   /** The last finished chapter, for the results screen. */
   lastLibraryResult: LibraryResult | null
   /**
-   * Starts or continues a book. Adds it to progress when it is not there yet.
-   * Returns false (and changes nothing) for an unknown id or when 3 other books are in progress.
+   * The replay being typed (spec 0008, AC-13, AC-14): the chapter's state, in
+   * memory only, never saved to storage. Null during a saved read and between runs.
    */
-  startLibraryGame: (bookId: string) => boolean
+  libraryReplay: BookProgress | null
+  /**
+   * Starts or continues a book (spec 0007, AC-7). Loads the chapter first;
+   * only then adds the book to progress (when it is not there yet) and starts
+   * the run. `'blocked'`: unknown id, no free slot, a load already running, or
+   * the state changed while loading. `'failed'`: the chapter could not be
+   * loaded. Both leave everything unchanged. `attempt` (1, 2, ...) is the
+   * caller's count of tries for this chapter, sent with a failure.
+   */
+  startLibraryGame: (bookId: string, options?: { chapterId?: string; attempt?: number }) => Promise<LibraryStartResult>
   /** Saves the current chapter's snapshot and banks its growth. Safe to call twice with the same snapshot. */
   saveLibraryProgress: (snapshot: ChapterSnapshot) => void
   /** The chapter's last key: saves, then shows results and moves on (next chapter, or the book is finished). */
@@ -176,7 +219,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     trackGameOver('classic', finalScore)
   },
 
-  resetToMenu: () => set({ status: 'menu', score: 0 }),
+  resetToMenu: () => set({ status: 'menu', score: 0, libraryChapter: null, libraryReplay: null }),
 
   // --- Syntax Rush (spec 0002) ---
   mode: 'classic',
@@ -264,27 +307,105 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   library: getLibraryProgress(),
   libraryBadges: getLibraryBadges(),
   libraryBookId: null,
+  libraryChapter: null,
+  libraryOpening: null,
   lastLibraryResult: null,
+  libraryReplay: null,
 
-  startLibraryGame: (bookId) => {
+  startLibraryGame: async (bookId, { chapterId, attempt = 1 } = {}) => {
     const book = findBook(bookId)
-    if (!book || !canStartBook(get().library, bookId, BOOKS)) return false
+    if (!book || get().libraryOpening) return 'blocked'
+    // A done chapter opens as a replay (spec 0008, AC-13): no slot, and the saved place is never touched.
+    const actionNow = () => (chapterId ? chapterAction(get().library, get().libraryBadges, book, chapterId) : null)
+    const action = actionNow()
+    if (action === 'locked') return 'blocked'
+    const replay = action === 'replay'
+    if (!replay && !canStartBook(get().library, bookId, BOOKS)) return 'blocked'
+    // The chapter to type, from metadata only: the replayed chapter, or else the
+    // saved place, or chapter 1 for a new book.
+    const chapter = replay ? book.chapters.find((c) => c.id === chapterId)! : chapterToOpen(get().library, book)
+    const statusBefore = get().status
+
+    // Load before anything changes, so a failed load uses no slot and starts no run (spec 0007, AC-7).
+    set({ libraryOpening: bookId })
+    let paragraphs: readonly string[]
+    try {
+      paragraphs = await book.loadChapter(chapter.id)
+    } catch {
+      set({ libraryOpening: null })
+      trackLibraryChapterLoadFailed(bookId, chapter.id, attempt)
+      return 'failed'
+    }
+    set({ libraryOpening: null })
+
+    // Something changed while loading (another run started, the book was abandoned
+    // or progress reset): the loaded text may no longer fit, so start nothing (AC-10).
+    if (get().status !== statusBefore || actionNow() !== action) return 'blocked'
+    if (replay) {
+      set({
+        status: 'playing',
+        mode: 'library',
+        score: 0,
+        libraryBookId: bookId,
+        libraryChapter: { bookId, chapterId: chapter.id, paragraphs },
+        lastLibraryResult: null,
+        libraryReplay: replayStart(chapter),
+      })
+      trackGameStart('library', { book_id: bookId, chapter_id: chapter.id, resumed: false, replay: true })
+      const after = book.chapters[book.chapters.indexOf(chapter) + 1]
+      if (after) book.loadChapter(after.id).catch(() => {})
+      return 'started'
+    }
+    if (!canStartBook(get().library, bookId, BOOKS)) return 'blocked'
+    if (chapterToOpen(get().library, book).id !== chapter.id) return 'blocked'
+
     const library = startBook(get().library, book)
     if (library !== get().library) setLibraryProgress(knownOnly(library))
-    const { chapter, resume } = resumeChapter(library[bookId], book)
-    // One set call, so no render ever sees 'playing' together with the old mode or book.
-    set({ status: 'playing', mode: 'library', score: 0, libraryBookId: bookId, lastLibraryResult: null, library })
-    trackGameStart('library', { book_id: bookId, chapter_id: chapter.id, resumed: resume.typed.length > 0 })
-    return true
+    const { index, resume } = resumeChapter(library[bookId], book)
+    // One set call, so no render ever sees 'playing' together with the old mode, book or text.
+    set({
+      status: 'playing',
+      mode: 'library',
+      score: 0,
+      libraryBookId: bookId,
+      libraryChapter: { bookId, chapterId: chapter.id, paragraphs },
+      lastLibraryResult: null,
+      libraryReplay: null,
+      library,
+    })
+    trackGameStart('library', { book_id: bookId, chapter_id: chapter.id, resumed: resume.typed.length > 0, replay: false })
+
+    // Fetch the next chapter quietly, so Next chapter opens at once (AC-12). A failure here is ignored.
+    const next = book.chapters[index + 1]
+    if (next) book.loadChapter(next.id).catch(() => {})
+    return 'started'
   },
 
   saveLibraryProgress: (snapshot) => {
-    const { status, mode, libraryBookId, library } = get()
+    const { status, mode, libraryBookId, library, libraryReplay } = get()
     if (mode !== 'library' || (status !== 'playing' && status !== 'paused') || !libraryBookId) return
     const book = findBook(libraryBookId)
+
+    // A replay (spec 0008, AC-14): bank points and averages, keep its place in memory only.
+    if (libraryReplay) {
+      if (!book) return
+      const text = loadedChapterText(get().libraryChapter, libraryReplay, book)
+      if (text === null) return
+      const { entry: next, run, pointsGained } = applySave(libraryReplay, book, text, snapshot)
+      const grew = run.wpmChars > 0 || run.seconds > 0 || run.correctKeys > 0 || run.totalKeys > 0
+      set({
+        libraryReplay: next,
+        totalScore: addToTotal(get().totalScore, pointsGained),
+        ...(grew && { typingTotals: addToTyping(get().typingTotals, run) }),
+      })
+      return
+    }
+
     const entry = library[libraryBookId]
     if (!book || !entry) return
-    const saved = applySave(entry, book, snapshot)
+    const text = loadedChapterText(get().libraryChapter, entry, book)
+    if (text === null) return
+    const saved = applySave(entry, book, text, snapshot)
     const { run, pointsGained } = saved
     const grew = run.wpmChars > 0 || run.seconds > 0 || run.correctKeys > 0 || run.totalKeys > 0
     const moved = saved.entry.typed !== entry.typed || saved.entry.chapterId !== entry.chapterId || saved.entry.length !== entry.length
@@ -302,6 +423,35 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   endLibraryGame: (snapshot) => {
     if (get().status !== 'playing' || get().mode !== 'library') return
     get().saveLibraryProgress(snapshot)
+
+    // A replay ends (spec 0008, AC-15): results only. The saved place, the slots and the badge stay as they were.
+    const replay = get().libraryReplay
+    if (replay) {
+      const book = findBook(get().libraryBookId)
+      if (!book) return
+      const text = loadedChapterText(get().libraryChapter, replay, book)
+      if (text === null) return
+      const { chapter, index } = resumeChapter(replay, book)
+      const correct = correctChars(text, replay.typed)
+      const { wpm, accuracy } = wordRushStats(correct, replay.correctKeys, replay.totalKeys, replay.seconds)
+      const result: LibraryResult = {
+        bookId: book.id,
+        chapterId: chapter.id,
+        chapterIndex: index,
+        chapterCount: book.chapters.length,
+        wpm,
+        accuracy,
+        seconds: replay.seconds,
+        points: wordRushPoints(correct),
+        bookFinished: false,
+        badgeIsNew: false,
+        replay: true,
+      }
+      set({ status: 'gameover', score: result.points, lastLibraryResult: result, libraryChapter: null, libraryReplay: null })
+      trackLibraryGameOver(result)
+      return
+    }
+
     const { libraryBookId, library, libraryBadges } = get()
     const book = findBook(libraryBookId)
     const entry = libraryBookId ? library[libraryBookId] : undefined
@@ -309,7 +459,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
     // Results come from the saved chapter values, across every session of the chapter.
     const { chapter, index } = resumeChapter(entry, book)
-    const correct = correctChars(chapterText(chapter), entry.typed)
+    const text = loadedChapterText(get().libraryChapter, entry, book)
+    if (text === null) return
+    const correct = correctChars(text, entry.typed)
     const { wpm, accuracy } = wordRushStats(correct, entry.correctKeys, entry.totalKeys, entry.seconds)
     const points = wordRushPoints(correct)
 
@@ -335,8 +487,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       points,
       bookFinished: finished,
       badgeIsNew,
+      replay: false,
     }
-    set({ status: 'gameover', score: points, lastLibraryResult: result, library: progress, libraryBadges: badges })
+    set({ status: 'gameover', score: points, lastLibraryResult: result, library: progress, libraryBadges: badges, libraryChapter: null })
     trackLibraryGameOver(result)
     if (finished) {
       trackLibraryBookFinished(book.id, averageWpm(entry.totals) ?? 0, averageAccuracy(entry.totals) ?? 0, badgeIsNew)
@@ -349,7 +502,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const entry = library[bookId]
     if (!book || !entry || !Object.prototype.hasOwnProperty.call(library, bookId)) return
     const { chapter, resume } = resumeChapter(entry, book)
-    const percent = chapterPercent(resume.typed.length, chapterText(chapter).length)
+    const percent = chapterPercent(resume.typed.length, chapter.length)
     const next = removeBook(library, bookId)
     setLibraryProgress(knownOnly(next))
     set({ library: next })

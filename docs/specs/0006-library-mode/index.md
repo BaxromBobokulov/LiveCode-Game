@@ -3,7 +3,8 @@
 **Date**: 2026-12-04
 **Status**: Accepted
 **Amends**: [0004](../0004-dashboard-shell/index.md) AC-13 (a fourth game entry, which opens a view instead of starting a run). [0005](../0005-word-rush-mode/index.md) AC-24 (Avg WPM and Avg Accuracy now cover three modes; the caption changes) and its `WordRushScreen` structure (its typing body moves into a shared `TypingScreen`, with no change in behavior).
-**Amended**: 2026-12-04, resume model: books are split into their real chapters (made of paragraphs) instead of short passages. Your exact place, including the typed text, is saved during typing and when you leave, and you resume at that exact character. Points and typing totals are added at every save, never twice for the same characters. The chapter end is still where results are shown. AC-1, AC-2, AC-6, AC-9 to AC-17, AC-23 to AC-25 changed; AC-26 and AC-27 are new. The badge and the 3 book limit are unchanged. Also 2026-12-04: AC-18's shelf is 3 columns at `lg` and 5 at `xl` (it said 5 at `lg`).
+**Amended**: 2026-12-04, resume model: books are split into their real chapters (made of paragraphs) instead of short passages. Your exact place, including the typed text, is saved during typing and when you leave, and you resume at that exact character. Points and typing totals are added at every save, never twice for the same characters. The chapter end is still where results are shown. AC-1, AC-2, AC-6, AC-9 to AC-17, AC-23 to AC-25 changed; AC-26 and AC-27 are new. The badge and the 3 book limit are unchanged. Also 2026-12-04: AC-18's shelf is 3 columns at `lg` and 5 at `xl` (it said 5 at `lg`). 2026-12-05: AC-6, the book carousel no longer shows the slot counter or the "Continue reading" row; the counter shows only on a book's chapter list (spec 0008). Also 2026-12-05: AC-2, a chapter over the length limit is split into parts automatically when the app is built, with a fixed scheme for part ids and titles, and part ids are permanent once shipped (*Long chapters* under AC-2). The source file is never split by hand. Also 2026-12-05, spec drift cleanup: AC-1 gains its "Amended by 0007" pointer; AC-2 says the text cleanup is automatic (`sourceParagraphs`), not a curator's job; AC-3 records the Library hero art and its first place in `GAMES`; the Follow-up list marks hero art, cover art and the 0004/0005 pointer lines done, and the Navoiy item becomes a general license check.
+**Amended by**: [0007](../0007-lazy-book-text/index.md) (AC-1 data shapes and where real text lives, AC-2 the text check loads each chapter, AC-7 Start, Continue and Read again load the chapter first)
 
 ## Summary
 
@@ -21,20 +22,31 @@ Library is a fourth typing mode. You type through whole books (classic texts in 
 
 Books and chapters
 - **AC-1** (amended): Books live in `src/constants/books.ts` as `BOOKS: readonly Book[]`, each `{ id: string; title: string; author: string; language: 'en' | 'ru' | 'uz'; color: BadgeColor; chapters: readonly Chapter[] }`, with `Chapter` = `{ id: string; title: string; paragraphs: readonly string[] }` and `BadgeColor` = `'accent' | 'gold' | 'violet' | 'teal' | 'success'`. Chapters are typed in array order, and follow the source's own chapter division. A chapter's typing text is `chapterText(chapter)` = its paragraphs joined by one space. This spec ships the 5 working books under *Working book list*. O'tkan kunlar has real text from the book: `OTKAN_KUNLAR_CHAPTERS`, 3 chapters (`bob-25`, `bob-32`, `bob-45`) of one paragraph each, short excerpts until the full chapters arrive. The other 4 books each have 3 placeholder chapters of 4 paragraphs made by `placeholderChapters(title, language, 3, 4)` (templates under *Placeholder text*). Real text later replaces a book's `chapters:` value with a literal array in that file, and no other code changes.
+  - **Amended by [0007](../0007-lazy-book-text/index.md)**: `Chapter` with `paragraphs` is replaced by `ChapterMeta` (`{ id, title, length }`), and `Book` gains `coverImage?` and `loadChapter(chapterId)`, which loads the paragraphs on demand. Real text lives in `src/content/books/<book-id>.json`, read by a Vite plugin, not as a literal array in `books.ts`; a book becomes real by changing its line to `...bookContent('<book-id>')`. `chapterText` and `paragraphStarts` take the paragraphs. O'tkan kunlar (57 chapters) and Kecha va kunduz (20 source chapters, served as 25 with parts) now have full real text; the `bob-25`, `bob-32`, `bob-45` excerpts are gone.
 - **AC-2** (amended): A Vitest test checks every book: at least 5 books; book ids unique, non empty, and in `kebab-case`; colors unique; at least 1 chapter; chapter ids unique within the book and non empty; every chapter has at least 1 paragraph, and `chapterText` is 100 to `LIBRARY_MAX_CHAPTER_CHARS` (30000) characters long. It also checks every paragraph with `libraryTextProblems(text, language)`: non empty; no leading or trailing space, no two spaces in a row, no line break; and only the characters allowed for the book's language:
   - `en` and `uz`: `A` to `Z`, `a` to `z`, `0` to `9`, space, `. , ? ! : ; -`, and the plain apostrophe `'` (Uzbek writes oʻ, gʻ and the tutuq belgisi with it).
   - `ru`: `А` to `Я`, `а` to `я`, `Ё`, `ё`, `0` to `9`, space, `. , ? ! : ;` and `-`. No Latin letters and no apostrophe.
-  - Never allowed: `"`, `«`, `»`, curly quotes, `ʻ`, `ʼ`, backtick, an em dash or en dash, or `…`. When real text is added, the person curating it rewrites these (an em dash becomes `-`, quote marks are dropped, `ʻ` becomes `'`).
+  - Never allowed: `"`, `«`, `»`, curly quotes, `ʻ`, `ʼ`, backtick, an em dash or en dash, or `…`. Real text is not rewritten by hand: `sourceParagraphs` in `src/engine/bookText.ts` cleans the source when the app is built (an em dash becomes `-`, quote marks and the dialogue dash at the start of a line are dropped, `…` becomes `...`, Wikisource footnotes are removed). This test only catches what that cleanup misses, such as `ʻ`, which it leaves alone; fix those in `sourceParagraphs`, not in the source file.
   Chapter titles are display only and are not checked against the character set. Word Rush's `PASSAGES` and its rules (0005 AC-5) do not change.
+
+  **Long chapters** (2026-12-05). The limit above applies to what the player types, not to the source file. A source chapter whose cleaned text is longer than `LIBRARY_MAX_CHAPTER_CHARS` is split into parts when the app is built, by the Vite plugin (`vite/libraryBooksPlugin.ts`, using `splitParagraphs` in `src/engine/bookText.ts`). The source JSON keeps the book's real chapters, exactly as published, and is never split by hand. This scheme is binding for every book, now and later:
+  - **How many parts**: the fewest parts that each fit the limit. Cuts fall only between paragraphs, and the parts come out about the same length. A single paragraph longer than the limit fails the build, since no cut could fix it.
+  - **Part ids**: `<chapter id>-<n>`, with `n` counting from 1. Source chapter `bob-10` in 4 parts becomes `bob-10-1`, `bob-10-2`, `bob-10-3`, `bob-10-4`, and `bob-10` itself is no longer served. A chapter that fits keeps its own id. If a part id equals another chapter's id, the build fails.
+  - **Part titles**: `<chapter title>, <part label>`, where the label follows the book's `language`: `uz` gives `<n>-qism`, `en` gives `part <n>`, `ru` gives `часть <n>` (a file with no `language` uses English). So "10-bob" becomes "10-bob, 1-qism".
+  - **Chapter titles**: the plugin shows a numbered chapter as `<number>. <title>` ("1. Otabek Yusufbek Hoji O'g'li"), except when the title already starts with its own number, as in "1-bob", which stays as written.
+  - **Everywhere else a part is a normal chapter**: its own row in the chapter list, its own results screen, its own saved place, and its own length check (100 to the limit, like any chapter). Rows and "Chapter N of M" count list positions, so in Kecha va kunduz "10-bob, 1-qism" is chapter 11 of 25.
+  - **Part ids are permanent once shipped.** Saved progress is keyed by chapter id, and a part id is a chapter id like any other. Where the cuts fall depends on the text and on `LIBRARY_MAX_CHAPTER_CHARS`, so for a book that has shipped, changing the limit, the cutting rule, the id pattern, or the text of a split chapter can rename parts or move their boundaries. A save in a part whose id is gone goes back to the book's first chapter, and a part whose length changed restarts from its first character (both per AC-16). Treat any of those changes like changing a chapter id: it needs a plan for existing saves first. Part titles are display only and may change freely.
 
 Entry and the Library view
 - **AC-3**: `games.ts` gains a fourth entry: `id: 'library'`, title "Library", category "Typing Games", tagline "Type your way through classic books, one chapter at a time.", `art: startMascot`, no `background` yet, `built: true`, `needsKeyboard: true`. It shows as a hero slide and a game card, after Word Rush. The hero's first slide rule (0004 AC-9) is unchanged.
+  - **Amended 2026-12-05**: Library now has `background: libraryHero` with `backgroundScrim: 'strong'`, and it is the first entry in `GAMES`, so it shows first on the dashboard, not after Word Rush.
 - **AC-4**: When the gate passes, pressing the Library hero button ("Open Library") or its card opens the Library view inside the dashboard. It does not start a run. `useGameLaunch` calls `openView('library')` from a small `DashboardNavContext` provided by `DashboardShell`. When the gate fails, the Library hero button and card follow the gated state of 0005 AC-2, with the note `keyboardGateNote('Library')`, and a press sends only `library_blocked_click`.
 - **AC-5**: `DashboardShell`'s `View` gains `'library'`. Library is not a nav item: the sidebar and the bottom bar keep their 5 items, and while the Library view is open, Games is marked `aria-current="page"`. The screen reader `h1` reads "LiveCode Runner, Library". When the shell mounts and the store `mode` is `'library'` (so the player is coming back from a Library run, whether finished or quit), it opens on the Library view, not Home. Otherwise it opens on Home, as before (0004 AC-3).
 - **AC-6** (amended): The Library view (`LibraryView.tsx`) shows the heading "Library", the line "Type classic books chapter by chapter. Your exact place is saved on this device.", a Back to Home button, and the counter "N of 3 reading slots used". Books are listed in two groups. "Continue reading" shows the books in progress, in `BOOKS` order, and is hidden when there are none. "All books" shows every book in `BOOKS` order, including the ones in progress. Each book row shows: a small medallion in the book's color (AC-19 look), the title, the author, a language chip ("English", "Русский", "O'zbek"), a "Finished" chip with a check if it has a badge, and its state:
   - **New** (not in progress, no badge): a "Start" button.
   - **In progress**: a progress bar over the whole book (`role="progressbar"`, value = characters typed in finished chapters plus `typed.length` in the current one, max = total characters of the book), the text "Chapter N of M · <chapter title> · P%" (P = `floor(100 × typed.length / chapter length)`), a "Continue" button, and an "Abandon" button.
   - **Finished, not in progress**: a "Read again" button.
+  - **Amended 2026-12-05**: the book picker is now the carousel, with the chapter list behind it (spec 0008). The carousel shows neither the "N of 3 reading slots used" counter nor the "Continue reading" row. The counter shows only in the Library header while a book's chapter list is open. Apart from that counter, the slot limit shows only as the AC-8 note, under the dimmed Start reading or Read again from the start button on that book's chapter list.
 - **AC-7**: Start, Continue and Read again call `startLibraryGame(bookId)`. Start and Read again first add the book to progress at the first chapter with nothing typed and zero totals (AC-11). Continue resumes at the saved place. All three are gated by the keyboard gate, read live, like Play Again (0005 AC-2).
 
 The 3 book limit and abandoning
@@ -210,7 +222,7 @@ The run status machine is unchanged: `menu → playing ⇄ paused`, `playing →
 - Typed text reaches the store only through a snapshot at a save moment, never on every key.
 - Word Rush behavior is unchanged by the `TypingScreen` extraction.
 
-**Security model**: no accounts and no backend. Everything stays in this device's `localStorage`, plus the PostHog events of AC-24, which carry book and chapter ids and stats only, never typed text. Book text is public domain and shipped in the bundle (see Follow-up on the Navoiy source). No personal data is involved.
+**Security model**: no accounts and no backend. Everything stays in this device's `localStorage`, plus the PostHog events of AC-24, which carry book and chapter ids and stats only, never typed text. Book text is public domain (each source file records its `source` and `license`) and is served as static files from the same origin (spec 0007). No personal data is involved.
 
 **Configuration required**: none. No new env vars or dependencies.
 
@@ -219,7 +231,7 @@ The run status machine is unchanged: `menu → playing ⇄ paused`, `playing →
 | id | title | author | language | color |
 |---|---|---|---|---|
 | `otkan-kunlar` | O'tkan kunlar | Abdulla Qodiriy | uz | gold |
-| `mahbub-ul-qulub` | Mahbub ul-qulub | Alisher Navoiy | uz | teal |
+| `kecha-va-kunduz` | Kecha va kunduz | Abdulhamid Cho'lpon | uz | teal |
 | `christmas-carol` | A Christmas Carol | Charles Dickens | en | accent |
 | `study-in-scarlet` | A Study in Scarlet | Arthur Conan Doyle | en | violet |
 | `chekhov-stories` | Рассказы | Антон Чехов | ru | success |
@@ -287,8 +299,8 @@ Build approach: none is recorded, so this follows 0004 and 0005, a Skateboard (t
 - Two open tabs on the same book overwrite each other's saves (the last write wins). It is more likely to matter here than for other keys. Accepted, and noted in Follow-up.
 - Editing a chapter's text after release restarts that chapter for anyone in the middle of it (AC-16). Content edits after shipping should be rare and batched.
 - Uzbek and English typing with `'` meets the dead key problem on US International layouts. Russian books need a Russian layout.
-- Curators must rewrite em dashes, guillemets (« ») and curly quotes, so Russian dialogue reads a little differently from the printed book.
-- Book and chapter ids are permanent once shipped.
+- Em dashes, guillemets (« ») and curly quotes are removed or flattened by `sourceParagraphs`, so dialogue reads a little differently from the printed book.
+- Book and chapter ids are permanent once shipped, and so are the part ids made for long chapters (AC-2, *Long chapters*).
 - Library quits are no longer thrown away, unlike every other mode. `AGENTS.md`'s "Quitting" rule needs a Library exception (via `/sync`).
 
 **Neutral**:
@@ -297,10 +309,12 @@ Build approach: none is recorded, so this follows 0004 and 0005, a Skateboard (t
 ## Follow-up
 
 - [ ] **You, before /develop or at least before release**: the final 5 books (author, title, language). Ids, titles and colors in *Working book list* are placeholders, and book and chapter ids are permanent once shipped.
-- [ ] Content: source a public domain text for Navoiy. His own works are centuries old, but a modern Uzbek Latin transcription or edition may carry its own copyright.
-- [ ] Content: supply the real chapters (the AC-2 test checks them). A source chapter over 30000 characters gets split into parts (for example "Chapter 4, part 1") in the data file.
+- [ ] Content, for any book added later (Navoiy included, if he returns to the lineup): check the license of the exact edition used, not just the author. An old work can still have a modern transcription or edition under copyright. Record it in the source file's `source` and `license` fields.
+- [ ] Content: supply the real chapters for the books still on placeholder text (O'tkan kunlar and Kecha va kunduz are done). The AC-2 test checks them. Long chapters need no hand work: the build splits any chapter over 30000 characters into parts (AC-2, *Long chapters*), and the source file keeps the book's real chapters.
 - [ ] After a week of play: look at `library_book_abandoned` by `chapter_id` and `percent`, and at the `game_over` WPM by `chapter_id`, to spot chapters that are too long or too hard.
 - [ ] Later, only if players report it: a cross tab guard (a `storage` event listener that pauses a Library run when another tab saves the same book).
-- [ ] Later (out of scope): hero and card art for Library (`background` in `games.ts`), book cover art, Music/Karaoke mode, leaderboards.
-- [ ] On accept: add "Amended by 0006" lines to 0004 (AC-13) and 0005 (AC-24, and the `WordRushScreen` structure).
+- [x] Hero and card art for Library: `background: libraryHero` (`library-hero.webp`) in `games.ts`, plus the Library view's backdrop (`choose-book-hero.webp` in `DashboardShell.tsx`) (done 2026-12-05).
+- [x] Book cover art: `coverImage` for O'tkan kunlar and Kecha va kunduz (`src/assets/books/`), shown in the carousel and the chapter list; books without one keep the plain medallion look (done 2026-12-05).
+- [ ] Later (out of scope): cover art for the placeholder books when they get real text, Music/Karaoke mode, leaderboards.
+- [x] On accept: add "Amended by 0006" lines to 0004 (AC-13) and 0005 (AC-24, and the `WordRushScreen` structure) (done 2026-12-05).
 - [ ] `/sync` after build (see Neutral).
