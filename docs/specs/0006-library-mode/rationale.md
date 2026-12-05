@@ -40,7 +40,9 @@ The first version of this spec resumed at the start of a short passage (200 to 4
 
 ### A3. Paragraphs and rendering (new)
 
-**Paragraphs joined by a typed Space, shown as a break with a `↵` mark (chosen).** No new key rule, and Enter stays ignored as in Word Rush. The runner up was typing Enter at paragraph ends: truer to the text, but it adds a new key class and a new way to make mistakes.
+**Paragraphs joined by a typed Enter, shown as a break with a `↵` mark (chosen, amended 2026-12-05).** The first version had players type the joining space with Space, so no new key rule was needed and Enter stayed ignored as in Word Rush. In practice that was confusing: the screen shows `↵`, which reads as "press Enter", but only Space worked and Enter did nothing. It misled the team too (it was first reported as a bug). So the key now matches the mark. The rule is Library only and lives at the break alone (`classifyBreakKey`), so Word Rush, Syntax Rush and every other position keep their keys.
+
+The text keeps a plain space at each break, and Enter types that space. Space at a break types a stand in character (`BREAK_MISTAKE`) that book text can never hold. This way the chapter text, chapter lengths, points, accuracy and the save format all stay as they were, and saves made under the old rule (a space at each break) still resume with those breaks counted correct. The runner up stored a line break in the text itself: more literal, but it changes every chapter's text and needs a migration for every existing save.
 
 Rendering: a 30000 character chapter as one span per character, all rendered again on every key, would be too slow (0005 already called 400 spans the one place to watch). Each paragraph is a memoized block, and a paragraph with nothing typed renders as one text run. So a key press renders only the caret's paragraph. The runner up, a sliding window of mounted paragraphs, mounts less, but it makes the scroll position jump as paragraphs come and go. Measure first, and add it only if the performance check fails.
 

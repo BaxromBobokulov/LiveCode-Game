@@ -95,7 +95,7 @@ describe('Library in the store (spec 0006)', () => {
 
   it('refuses a 4th book; abandoning frees a slot and keeps points and badges', async () => {
     const badge = { earnedAt: '2026-12-01', wpm: 40, accuracy: 90 }
-    const data = stubStorage({ [BADGES_KEY]: JSON.stringify({ 'study-in-scarlet': badge }) })
+    const data = stubStorage({ [BADGES_KEY]: JSON.stringify({ 'great-gatsby': badge }) })
     const store = await loadPage()
     const [a, b, c, d] = BOOKS.map((book) => book.id)
 
@@ -118,7 +118,7 @@ describe('Library in the store (spec 0006)', () => {
     expect(store.getState().library[b]).toBeUndefined()
     expect(JSON.parse(data.get(LIBRARY_KEY)!)[b]).toBeUndefined()
     expect(store.getState().totalScore).toBe(pointsBefore)
-    expect(store.getState().libraryBadges['study-in-scarlet']).toEqual(badge)
+    expect(store.getState().libraryBadges['great-gatsby']).toEqual(badge)
 
     expect(await store.getState().startLibraryGame(d)).toBe('started')
   })
@@ -288,7 +288,7 @@ describe('Loading chapter text on demand (spec 0007)', () => {
     const first = store.getState().startLibraryGame(book.id)
     expect(store.getState().libraryOpening).toBe(book.id)
     expect(await store.getState().startLibraryGame(book.id)).toBe('blocked')
-    expect(await store.getState().startLibraryGame('study-in-scarlet')).toBe('blocked')
+    expect(await store.getState().startLibraryGame('great-gatsby')).toBe('blocked')
 
     held.resolve(['One paragraph that is long enough for this test.'])
     expect(await first).toBe('started')

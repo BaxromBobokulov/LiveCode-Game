@@ -22,14 +22,17 @@ let root: Root
 let container: HTMLDivElement
 let store: typeof import('../../store/gameStore').useGameStore
 let text: string
+/** Where the joining spaces, drawn as ↵, sit in `text`. */
+let breaks: Set<number>
 
 function press(key: string) {
   window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
 }
 
-function typeText(value: string) {
+/** Types `value` as a player would from `text[from]` on: Enter at each paragraph break (AC-26), the character elsewhere. */
+function typeText(value: string, from = 0) {
   act(() => {
-    for (const char of value) press(char)
+    Array.from(value).forEach((char, i) => press(breaks.has(from + i) ? 'Enter' : char))
   })
 }
 
@@ -41,11 +44,13 @@ async function openPage() {
   const storeModule = await import('../../store/gameStore')
   const { LibraryScreen } = await import('./LibraryScreen')
   const { findBook } = await import('../../constants/books')
-  const { chapterText } = await import('../../engine/library')
+  const { chapterText, paragraphBreaks, paragraphStarts } = await import('../../engine/library')
   store = storeModule.useGameStore
   await store.getState().startLibraryGame(BOOK_ID)
   const book = findBook(BOOK_ID)!
-  text = chapterText(await book.loadChapter(book.chapters[0].id))
+  const paragraphs = await book.loadChapter(book.chapters[0].id)
+  text = chapterText(paragraphs)
+  breaks = paragraphBreaks(paragraphStarts(paragraphs))
 
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -147,7 +152,7 @@ describe('LibraryScreen resume (AC-13, AC-27)', () => {
 
     await openPage()
     now = 100_000
-    typeText(text.slice(30, -1))
+    typeText(text.slice(30, -1), 30)
     now = 110_000
     act(() => {
       press(text.at(-1)!)
@@ -169,6 +174,65 @@ describe('LibraryScreen paragraphs (AC-26)', () => {
     const box = container.querySelector('[aria-hidden].font-mono')!
     expect(box.children).toHaveLength(4)
     expect(box.textContent?.match(/↵/g)).toHaveLength(3)
+  })
+
+  /** The span drawing the first ↵. */
+  const firstBreakMark = () => [...container.querySelectorAll('[aria-hidden].font-mono span')].find((span) => span.textContent === '↵')!
+
+  it('Space before a ↵ is a mistake: it counts as wrong and shows the red block', () => {
+    const first = Math.min(...breaks)
+    typeText(text.slice(0, first))
+    act(() => press(' '))
+    act(() => press('Escape')) // saves
+    expect(saved()).toMatchObject({ correctKeys: first, totalKeys: first + 1 })
+    expect(saved().typed).toHaveLength(first + 1)
+    expect(saved().typed.at(-1)).not.toBe(' ')
+    expect(firstBreakMark().className).toContain('bg-danger/40')
+  })
+
+  it('Enter before a ↵ is correct, and the mark disappears', () => {
+    const first = Math.min(...breaks)
+    typeText(text.slice(0, first))
+    act(() => press('Enter'))
+    act(() => press('Escape'))
+    expect(saved()).toMatchObject({ typed: text.slice(0, first + 1), correctKeys: first + 1, totalKeys: first + 1 })
+    expect(firstBreakMark().className).toContain('invisible')
+  })
+
+  it('Backspace after a Space at a ↵, then Enter, fixes the mistake', () => {
+    const first = Math.min(...breaks)
+    typeText(text.slice(0, first))
+    act(() => {
+      press(' ')
+      press('Backspace')
+      press('Enter')
+    })
+    act(() => press('Escape'))
+    expect(saved().typed).toBe(text.slice(0, first + 1))
+    expect(firstBreakMark().className).not.toContain('bg-danger/40')
+  })
+
+  it('Enter anywhere else does nothing', () => {
+    typeText(text.slice(0, 3))
+    act(() => press('Enter'))
+    act(() => press('Escape'))
+    expect(saved()).toMatchObject({ typed: text.slice(0, 3), correctKeys: 3, totalKeys: 3 })
+  })
+
+  it('a save from before this rule, with Space typed at a ↵, resumes with that break correct', async () => {
+    const first = Math.min(...breaks)
+    // The old rule placed the joining space itself, so an old save holds a plain space there.
+    const typed = text.slice(0, first + 5)
+    expect(typed[first]).toBe(' ')
+    closePage()
+    store.getState().saveLibraryProgress({ typed, correctKeys: typed.length, totalKeys: typed.length, seconds: 30 })
+    expect(saved().typed).toBe(typed)
+    store.getState().resetToMenu()
+
+    await openPage()
+    expect(progressValue()).toBe(String(typed.length))
+    expect(container.querySelector('.text-danger, .bg-danger\\/40')).toBeNull()
+    expect(firstBreakMark().className).toContain('invisible')
   })
 })
 

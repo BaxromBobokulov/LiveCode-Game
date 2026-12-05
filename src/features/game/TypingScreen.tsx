@@ -1,8 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Button } from '../../components/Button'
 import { ArrowLeftIcon, PauseIcon, PlayIcon } from '../../components/icons'
 import pauseMascot from '../../assets/pause-mascot.webp'
 import { LIBRARY_SAVE_MS, WORD_BOX_LINES, WORD_CARET_IDLE_MS, WORD_HINT_MS } from '../../constants/game'
+import { classifyBreakKey, paragraphBreaks } from '../../engine/library'
 import type { ChapterSnapshot, KeyRules, WordRunState } from '../../engine/types'
 import {
   addChar,
@@ -32,7 +33,8 @@ import { useGameStore } from '../../store/gameStore'
 // the finish and calls `onFinish` once, so React StrictMode (which runs
 // updaters twice in dev) can never finish twice (0005 AC-16b).
 //
-// Library adds: a starting state (`resume`), paragraphs, and `onSave`, which
+// Library adds: a starting state (`resume`), paragraphs (each break, drawn as
+// `↵`, takes Enter instead of Space, 0006 AC-26), and `onSave`, which
 // gets an absolute snapshot every LIBRARY_SAVE_MS, on every pause, on
 // pagehide and on Save and Quit (0006 AC-14). Word Rush passes none of these.
 
@@ -73,10 +75,12 @@ export function TypingScreen({
   onSave,
   onFinish,
 }: TypingScreenProps) {
+  // Paragraph breaks take Enter, not Space (0006 AC-26). Word Rush is one paragraph, so it has none.
+  const breaks = useMemo(() => paragraphBreaks(paragraphStarts), [paragraphStarts])
   // Props the key handler reads go through refs, so a parent re-render never restarts the run.
-  const latest = useRef({ keyRules, onSave, onFinish })
+  const latest = useRef({ keyRules, breaks, onSave, onFinish })
   useLayoutEffect(() => {
-    latest.current = { keyRules, onSave, onFinish }
+    latest.current = { keyRules, breaks, onSave, onFinish }
   })
   const resumeRef = useRef(resume)
 
@@ -173,7 +177,8 @@ export function TypingScreen({
       // Paused or done: leave every key alone, so Space and Enter still press buttons.
       if (store.status !== 'playing' || finished) return
 
-      const keyClass = classifyWordKey(event)
+      const atBreak = latest.current.breaks.has(state.typed.length)
+      const keyClass = atBreak ? classifyBreakKey(event) : classifyWordKey(event)
       if (keyClass.kind === 'ignore') return
       // Stop browser shortcuts (quick find on /, page scroll on Space, focus moves on Tab).
       event.preventDefault()

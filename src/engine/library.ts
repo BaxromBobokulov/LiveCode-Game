@@ -11,8 +11,10 @@ import type {
   LibraryProgress,
   TypingRun,
   TypingTotals,
+  WordKeyClass,
+  WordKeyInput,
 } from './types'
-import { correctChars, wordRushPoints } from './wordRush'
+import { classifyWordKey, correctChars, wordRushPoints } from './wordRush'
 
 // Library (spec 0006): type whole books, chapter by chapter, and stop at any
 // character. The exact place is saved and resumed later.
@@ -134,6 +136,34 @@ export function layoutRules(language: Language): KeyRules {
     mismatch: (char) => char.charCodeAt(0) > 127,
     hint: language === 'uz' ? 'Switch to an English or Uzbek Latin keyboard layout' : 'Switch to an English keyboard layout',
   }
+}
+
+/**
+ * Stands in for Space typed at a paragraph break, so it counts as a mistake
+ * (AC-26). Book text never holds a line break (AC-2), so it can never match.
+ */
+export const BREAK_MISTAKE = '\n'
+
+/** Where the joining space of each paragraph break sits in `chapterText`: just before every later paragraph. */
+export function paragraphBreaks(starts: readonly number[]): Set<number> {
+  return new Set(starts.slice(1).map((start) => start - 1))
+}
+
+/**
+ * What a key means at a paragraph break, the joining space drawn as `↵`
+ * (AC-26). Enter types the joining space, so it counts as correct (a held
+ * Enter's repeats are blocked; Enter with Ctrl, Alt or Meta is left alone).
+ * Space types BREAK_MISTAKE, so it counts as wrong. Every other key means what
+ * `classifyWordKey` says. The text and saves keep the joining space, so a
+ * break typed before this rule still counts as correct.
+ */
+export function classifyBreakKey(input: WordKeyInput): WordKeyClass {
+  const { key, repeat, ctrlKey, altKey, metaKey, isComposing } = input
+  if (key === 'Enter' && !isComposing && !ctrlKey && !altKey && !metaKey) {
+    return repeat ? { kind: 'block' } : { kind: 'typed', char: ' ', nonAscii: false }
+  }
+  const keyClass = classifyWordKey(input)
+  return keyClass.kind === 'typed' && keyClass.char === ' ' ? { ...keyClass, char: BREAK_MISTAKE } : keyClass
 }
 
 // --- Books in progress and the 3 book limit (AC-8, AC-16) ---

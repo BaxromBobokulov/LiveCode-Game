@@ -39,10 +39,15 @@ const PART_LABEL: Record<string, (n: number) => string> = {
 }
 type CachedBook = { mtimeMs: number; chapters: CleanChapter[] }
 
-/** Whether `title` begins with `number` as a whole number: "1-bob" for 1, but not "12-bob" for 1. */
-function startsWithNumber(title: string, number: number): boolean {
+/**
+ * Whether `title` begins or ends with `number` as a whole number: "1-bob" and
+ * "Chapter 1" for 1, but not "12-bob" or "Chapter 21" for 1.
+ */
+function hasOwnNumber(title: string, number: number): boolean {
   const digits = String(number)
-  return title.startsWith(digits) && !/^\d/.test(title.slice(digits.length))
+  const starts = title.startsWith(digits) && !/^\d/.test(title.slice(digits.length))
+  const ends = title.endsWith(digits) && !/\d$/.test(title.slice(0, -digits.length))
+  return starts || ends
 }
 
 /**
@@ -72,8 +77,8 @@ export function readBookSource(json: string, file: string): CleanChapter[] {
     const paragraphs = sourceParagraphs(text)
     if (paragraphs.length === 0) throw new Error(`${file}: chapter "${id}" has no text left after cleaning`)
     const name = typeof title === 'string' ? title : ''
-    // "Otabek..." becomes "1. Otabek...", but a title that already starts with its number ("1-bob") stays.
-    const fullTitle = typeof number === 'number' && !startsWithNumber(name, number) ? `${number}. ${name}` : name
+    // "Otabek..." becomes "1. Otabek...", but a title that already has its number ("1-bob", "Chapter 1") stays.
+    const fullTitle = typeof number === 'number' && !hasOwnNumber(name, number) ? `${number}. ${name}` : name
 
     let parts: string[][]
     try {

@@ -4,6 +4,7 @@ import { LIBRARY_MAX_CHAPTER_CHARS } from '../constants/game'
 import {
   abandonBook,
   applySave,
+  BREAK_MISTAKE,
   bookProgressChars,
   bookState,
   booksFinished,
@@ -13,20 +14,22 @@ import {
   chapterStatuses,
   chapterText,
   chapterToOpen,
+  classifyBreakKey,
   earnBadge,
   finishChapter,
   inProgressIds,
   layoutRules,
   libraryTextProblems,
   localDateString,
+  paragraphBreaks,
   paragraphStarts,
   placeholderChapters,
   resumeChapter,
   sourceParagraphs,
   startBook,
 } from './library'
-import type { BookProgress, ChapterSnapshot, LibraryProgress } from './types'
-import { WORD_RUSH_KEY_RULES } from './wordRush'
+import type { BookProgress, ChapterSnapshot, LibraryProgress, WordKeyInput } from './types'
+import { classifyWordKey, WORD_RUSH_KEY_RULES } from './wordRush'
 
 // Library rules (spec 0006, AC-25). Plain data in, plain data out.
 
@@ -184,6 +187,57 @@ describe('layoutRules (AC-12) and WORD_RUSH_KEY_RULES (AC-11)', () => {
     expect(WORD_RUSH_KEY_RULES.normalize('’')).toBe('’')
     expect(WORD_RUSH_KEY_RULES.mismatch('’')).toBe(true)
     expect(WORD_RUSH_KEY_RULES.hint).toBe('Switch to an English keyboard layout')
+  })
+})
+
+describe('paragraph breaks take Enter, not Space (AC-26)', () => {
+  const key = (k: string, extra: Partial<WordKeyInput> = {}): WordKeyInput => ({
+    key: k,
+    code: k === ' ' ? 'Space' : k,
+    repeat: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    isComposing: false,
+    ...extra,
+  })
+
+  it('finds the joining space before every later paragraph', () => {
+    const paragraphs = ['One two.', 'Three.', 'Four five.']
+    const breaks = paragraphBreaks(paragraphStarts(paragraphs))
+    expect([...breaks]).toEqual([8, 15])
+    for (const i of breaks) expect(chapterText(paragraphs)[i]).toBe(' ')
+    // One paragraph (Word Rush) has none.
+    expect(paragraphBreaks([0]).size).toBe(0)
+  })
+
+  it('Enter types the joining space, so it matches the text', () => {
+    expect(classifyBreakKey(key('Enter'))).toEqual({ kind: 'typed', char: ' ', nonAscii: false })
+  })
+
+  it('Space types BREAK_MISTAKE, which never matches the text', () => {
+    expect(classifyBreakKey(key(' '))).toEqual({ kind: 'typed', char: BREAK_MISTAKE, nonAscii: false })
+    expect(BREAK_MISTAKE).not.toBe(' ')
+    expect(libraryTextProblems(`a${BREAK_MISTAKE}b`, 'en')).not.toEqual([])
+  })
+
+  it('a held Enter is blocked, and Enter with Ctrl, Alt or Meta or while composing is left alone', () => {
+    expect(classifyBreakKey(key('Enter', { repeat: true }))).toEqual({ kind: 'block' })
+    expect(classifyBreakKey(key('Enter', { ctrlKey: true })).kind).toBe('ignore')
+    expect(classifyBreakKey(key('Enter', { altKey: true })).kind).toBe('ignore')
+    expect(classifyBreakKey(key('Enter', { metaKey: true })).kind).toBe('ignore')
+    expect(classifyBreakKey(key('Enter', { isComposing: true })).kind).toBe('ignore')
+  })
+
+  it('every other key means what it means anywhere else', () => {
+    for (const input of [key('a'), key('Backspace'), key('Backspace', { ctrlKey: true }), key('Tab'), key('Escape'), key('a', { repeat: true })]) {
+      expect(classifyBreakKey(input)).toEqual(classifyWordKey(input))
+    }
+  })
+
+  it('outside a break, Enter stays ignored, as in Word Rush', () => {
+    expect(classifyWordKey(key('Enter')).kind).toBe('ignore')
   })
 })
 

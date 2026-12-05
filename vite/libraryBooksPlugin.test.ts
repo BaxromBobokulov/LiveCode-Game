@@ -19,6 +19,20 @@ describe('readBookSource', () => {
     expect(chapters.map((chapter) => chapter.title)).toEqual(['1-bob', '2. Kirish', '3. 30 kun'])
   })
 
+  it('does not repeat a number the title already ends with', () => {
+    const chapters = readBookSource(
+      source(
+        [
+          { id: 'chapter-01', number: 1, title: 'Chapter 1', text: 'One.' },
+          { id: 'chapter-02', number: 2, title: 'Chapter 12', text: 'Two.' },
+        ],
+        'en',
+      ),
+      'test.json',
+    )
+    expect(chapters.map((chapter) => chapter.title)).toEqual(['Chapter 1', '2. Chapter 12'])
+  })
+
   it('serves a chapter over the limit as numbered parts, labeled in the book language', () => {
     const paragraph = `${'Soz '.repeat(2999)}tugadi.`
     const text = [paragraph, paragraph, paragraph, paragraph].join('\n')

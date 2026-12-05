@@ -7,15 +7,21 @@
  * A source chapter's raw text as typeable paragraphs (spec 0006, AC-2): one
  * paragraph per line, empty lines and scene breaks (`* * *`) dropped.
  * Wikisource footnotes are removed and `…` becomes `...`. Quote
- * marks, brackets and the dialogue dash at the start of a line are removed,
+ * marks, brackets (round and square, their words kept), `$` and the dialogue
+ * dash at the start of a line are removed,
  * other dashes become a hyphen, non breaking spaces become spaces, and spaces
- * are tidied. Letters are not touched, so the result still goes through the
+ * are tidied. Accented Latin letters become their plain letter (café to cafe);
+ * other letters are not touched, so the result still goes through the
  * `libraryTextProblems` check in books.test.ts.
  */
 export function sourceParagraphs(text: string): string[] {
   return text
     // Wikisource footnotes ("[efn_notes]Author's note.[/efn_notes]") sit mid sentence; they are not the story.
     .replace(/\[efn_notes\][\s\S]*?\[\/efn_notes\]/g, '')
+    // Accented Latin letters from loanwords (café, façade, Hôtel) lose their accent: the Library
+    // reads raw keydown events and has no way to type them on an English layout. Latin-1 only,
+    // so Cyrillic ё and й are untouched.
+    .replace(/[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]/g, (char) => char.normalize('NFD').replace(/[\u0300-\u036F]/g, ''))
     .replace(/…/g, '...')
     .split(/\r?\n/)
     .map((line) =>
@@ -23,7 +29,7 @@ export function sourceParagraphs(text: string): string[] {
         .replace(/ /g, ' ')
         .replace(/^\s*[—–-]\s*/, '')
         .replace(/[—–]/g, '-')
-        .replace(/[«»“”„"()*]/g, '')
+        .replace(/[«»“”„"()[\]$*]/g, '')
         .replace(/\s+/g, ' ')
         .replace(/ ([.,?!:;])/g, '$1')
         .trim(),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BOOKS, findBook } from './books'
 import { LIBRARY_MAX_CHAPTER_CHARS } from './game'
 import { applySave, chapterText, libraryTextProblems, resumeChapter, sourceParagraphs } from '../engine/library'
+import greatGatsbyRaw from '../content/books/great-gatsby.json?raw'
 import kechaVaKunduzRaw from '../content/books/kecha-va-kunduz.json?raw'
 import otkanKunlarRaw from '../content/books/otkan-kunlar.json?raw'
 import type { BookProgress } from '../engine/types'
@@ -176,5 +177,55 @@ describe("Kecha va kunduz, the second real book", () => {
       const loaded = (await Promise.all(ids.map((id) => book.loadChapter(id)))).flat()
       expect(loaded).toEqual(sourceParagraphs(chapter.text))
     }
+  })
+})
+
+describe('The Great Gatsby, the third real book', () => {
+  const book = findBook('great-gatsby')!
+  const source = JSON.parse(greatGatsbyRaw) as { chapters: { id: string; number: number; title: string; text: string }[] }
+
+  it('replaces the A Study in Scarlet placeholder, with its metadata and cover', () => {
+    expect(findBook('study-in-scarlet')).toBeUndefined()
+    expect(book).toMatchObject({ title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', language: 'en' })
+    expect(book.coverImage).toBeTruthy()
+  })
+
+  it('has all 9 source chapters, Chapter 1 to Chapter 9', () => {
+    expect(source.chapters.map((chapter) => chapter.title)).toEqual(Array.from({ length: 9 }, (_, i) => `Chapter ${i + 1}`))
+  })
+
+  // Chapters 1, 3 and 7 are over LIBRARY_MAX_CHAPTER_CHARS once cleaned (chapter 4 fits).
+  it('lists 12 chapters in order: the 9 source chapters, the long ones as parts', () => {
+    const expected = source.chapters.flatMap((chapter) => {
+      const parts = { 'chapter-01': 2, 'chapter-03': 2, 'chapter-07': 2 }[chapter.id]
+      if (!parts) return [{ id: chapter.id, title: chapter.title }]
+      return Array.from({ length: parts }, (_, p) => ({ id: `${chapter.id}-${p + 1}`, title: `${chapter.title}, part ${p + 1}` }))
+    })
+    expect(book.chapters.map(({ id, title }) => ({ id, title }))).toEqual(expected)
+  })
+
+  it('loses no text when chapters are split into parts', async () => {
+    for (const chapter of source.chapters) {
+      const ids = book.chapters.filter((meta) => meta.id === chapter.id || meta.id.startsWith(`${chapter.id}-`)).map((meta) => meta.id)
+      const loaded = (await Promise.all(ids.map((id) => book.loadChapter(id)))).flat()
+      expect(loaded).toEqual(sourceParagraphs(chapter.text))
+    }
+  })
+
+  // The Library reads raw keydown events; an English layout cannot type an accented letter.
+  it('types the French loanwords without accents', async () => {
+    const all = (await Promise.all(book.chapters.map((chapter) => book.loadChapter(chapter.id)))).map(chapterText).join(' ')
+    for (const word of ['cafes', 'fiancee', 'debut', 'facade', 'Hotel', 'coupe', 'proteges', 'crepe-de-chine']) expect(all).toContain(word)
+  })
+})
+
+describe('sourceParagraphs, for The Great Gatsby', () => {
+  it('drops accents from Latin letters and leaves Cyrillic alone', () => {
+    expect(sourceParagraphs('Café façade, Hôtel, crêpe; ÉCOLE')).toEqual(['Cafe facade, Hotel, crepe; ECOLE'])
+    expect(sourceParagraphs('Ёлка и йогурт')).toEqual(['Ёлка и йогурт'])
+  })
+
+  it('drops square brackets and the dollar sign, keeping the words', () => {
+    expect(sourceParagraphs('Save $5.00 [crossed out] $3.00 per week')).toEqual(['Save 5.00 crossed out 3.00 per week'])
   })
 })

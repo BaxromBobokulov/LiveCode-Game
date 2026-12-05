@@ -1,3 +1,4 @@
+import greatGatsbyCover from '../assets/books/great-gatsby-cover.webp'
 import kechaVaKunduzCover from '../assets/books/kecha-va-kunduz-cover.webp'
 import otkanKunlarCover from '../assets/books/otkan-kunlar-cover.webp'
 import { LIBRARY_BOOKS } from 'virtual:library-books'
@@ -100,12 +101,20 @@ export const BOOKS: readonly Book[] = [
     ...placeholderChapters('A Christmas Carol', 'en', 3, 4),
   },
   {
-    id: 'study-in-scarlet',
-    title: 'A Study in Scarlet',
-    author: 'Arthur Conan Doyle',
+    id: 'great-gatsby',
+    title: 'The Great Gatsby',
+    author: 'F. Scott Fitzgerald',
     language: 'en',
     color: 'violet',
-    ...placeholderChapters('A Study in Scarlet', 'en', 3, 4),
+    coverImage: greatGatsbyCover,
+    // The Great Gatsby, F. Scott Fitzgerald (1925), public domain in the US.
+    // Source: Project Gutenberg eBook #64317. 9 chapters, `chapter-01` to
+    // `chapter-09`, titled "Chapter 1" and so on. The French loanwords (cafe,
+    // coupe, facade) lose their accents in `sourceParagraphs`. Chapters 1, 3
+    // and 7 are over LIBRARY_MAX_CHAPTER_CHARS once cleaned, so the plugin
+    // serves them as 2 parts each (`chapter-07-1`, "Chapter 7, part 1"): 12
+    // chapters in the list.
+    ...bookContent('great-gatsby'),
   },
   {
     id: 'chekhov-stories',
