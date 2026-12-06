@@ -57,7 +57,7 @@ export function AuthScreen() {
       <Backdrop />
       <div className="relative flex min-h-full items-center justify-center px-4 pt-28 pb-10">
         <div className="relative w-full max-w-md rounded-4xl border border-accent/60 bg-canvas/85 px-6 pt-24 pb-8 text-center shadow-[0_0_60px_-8px_rgb(59_130_246/0.6)] backdrop-blur-sm sm:px-10">
-          {/* <Mascot /> */}
+          <Mascot />
           <button
             type="button"
             onClick={() => (step === 'code' ? setStep('email') : closeAuth())}
