@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { NAME_MAX, NAME_MIN, nameError } from '../../lib/authHelpers'
+import { useAuthStore } from '../../store/authStore'
 import { BookMedallion } from '../../components/BookMedallion'
 import { BOOKS } from '../../constants/books'
 import { booksFinished } from '../../engine/library'
@@ -7,9 +9,11 @@ import {
   CheckCircleIcon,
   GamepadIcon,
   InfoIcon,
+  LogoutIcon,
   SpeakerIcon,
   SpeakerOffIcon,
   TrashIcon,
+  UserIcon,
 } from '../../components/icons'
 import { isSoundEnabled, setSoundEnabled } from '../../lib/sound'
 import { useGameStore } from '../../store/gameStore'
@@ -30,6 +34,8 @@ export function SettingsView() {
         </div>
         <p className="mt-2 text-lg text-muted">Customize your game experience.</p>
       </div>
+
+      <AccountSettings />
 
       <SettingsGroup
         id="experience"
@@ -133,6 +139,121 @@ function SoundSetting() {
         <span aria-hidden className={`text-xs font-semibold tracking-wide ${on ? 'text-ink' : 'text-muted'}`}>
           {on ? 'ON' : 'OFF'}
         </span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The Account card (spec 0009, AC-19). Signed in: rename, email (read only),
+ * Log out. Signed out: Sign in. Hidden when accounts are off.
+ */
+function AccountSettings() {
+  const status = useAuthStore((state) => state.status)
+  const openAuth = useAuthStore((state) => state.openAuth)
+  if (status === 'disabled') return null
+
+  return (
+    <SettingsGroup
+      id="account"
+      icon={<UserIcon className="size-7 text-accent" />}
+      label="Account"
+      description="Your name on the leaderboard. Your progress on this device stays the same either way."
+    >
+      {status === 'signedIn' ? (
+        <AccountCard />
+      ) : (
+        <div className={`${CARD} flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6`}>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold text-ink sm:text-xl">
+              {status === 'signedOut' ? 'Join the leaderboard' : 'Connecting...'}
+            </p>
+            <p className="mt-0.5 text-muted">
+              {status === 'unavailable'
+                ? "Accounts can't be reached right now. Your games still work."
+                : 'Sign in with your email to put your scores on the leaderboard. No password needed.'}
+            </p>
+          </div>
+          {status === 'signedOut' && (
+            <button type="button" onClick={openAuth} className={`${ACCENT_BUTTON} shrink-0`}>
+              Sign in
+            </button>
+          )}
+        </div>
+      )}
+    </SettingsGroup>
+  )
+}
+
+const ACCENT_BUTTON =
+  'inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-accent-strong px-7 font-bold text-white transition-colors hover:bg-accent disabled:cursor-default disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none'
+
+function AccountCard() {
+  const name = useAuthStore((state) => state.name)
+  const email = useAuthStore((state) => state.email)
+  const rename = useAuthStore((state) => state.rename)
+  const signOut = useAuthStore((state) => state.signOut)
+  // null until the player types: the field shows the saved name, which can arrive after the card is on screen.
+  const [edited, setDraft] = useState<string | null>(null)
+  const draft = edited ?? name ?? ''
+  const [issue, setIssue] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    const problem = nameError(draft)
+    setIssue(problem)
+    setSaved(false)
+    if (problem || busy) return
+    setBusy(true)
+    const ok = await rename(draft)
+    setBusy(false)
+    if (ok) setSaved(true)
+    else setIssue("Couldn't save your name. Try again.")
+  }
+
+  const unchanged = draft.trim() === (name ?? '')
+
+  return (
+    <div className={`${CARD} flex flex-col gap-5`}>
+      <form onSubmit={save} noValidate>
+        <label htmlFor="account-name" className="font-semibold text-ink">
+          Display name
+        </label>
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+          <input
+            id="account-name"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setSaved(false)
+            }}
+            maxLength={NAME_MAX + 8}
+            autoComplete="nickname"
+            aria-invalid={issue ? true : undefined}
+            aria-describedby="account-name-note"
+            className={`h-12 min-w-0 flex-1 rounded-2xl border bg-canvas/70 px-4 text-ink outline-none focus:border-accent ${
+              issue ? 'border-danger' : 'border-line'
+            }`}
+          />
+          <button type="submit" disabled={busy || unchanged} className={ACCENT_BUTTON}>
+            {busy ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+        <p id="account-name-note" role="status" className={`mt-1.5 text-sm ${issue ? 'text-danger' : 'text-muted'}`}>
+          {issue ?? (saved ? 'Saved.' : `${NAME_MIN} to ${NAME_MAX} characters. Everyone on the leaderboard sees it.`)}
+        </p>
+      </form>
+      <div className="flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-ink">Email</p>
+          <p className="truncate text-muted">{email}</p>
+        </div>
+        <button type="button" onClick={() => void signOut()} className={`${NEUTRAL_BUTTON} shrink-0 gap-2`}>
+          <LogoutIcon className="size-5" />
+          Log out
+        </button>
       </div>
     </div>
   )

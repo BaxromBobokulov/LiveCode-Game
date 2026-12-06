@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { ArrowRightIcon, ChartIcon, GamepadIcon, GearIcon, HomeIcon, InfoIcon } from '../../components/icons'
+import logo from '../../assets/livecode-logo.webp'
 import trophy from '../../assets/trophy.webp'
 import settingsBg from '../../assets/game/settings-bg.webp'
 import chooseBookBg from '../../assets/game/choose-book-hero.webp'
@@ -10,7 +11,9 @@ import { AboutView } from './AboutView'
 import { DashboardNavContext, type View } from './DashboardNavContext'
 import { LibraryView } from './LibraryView'
 import { SettingsView } from './SettingsView'
-import { ComingSoonView, GamesView, HomeView } from './views'
+import { GamesView, HomeView } from './views'
+import { StatsView } from './StatsView'
+import { AccountArea } from '../auth/AccountArea'
 
 /**
  * The dashboard shown while the store status is `menu` (spec 0004). Which page
@@ -20,12 +23,12 @@ import { ComingSoonView, GamesView, HomeView } from './views'
  */
 type NavView = Exclude<View, 'library'>
 
-const NAV: { id: NavView; label: string; Icon: ComponentType<{ className?: string }>; soon: boolean }[] = [
-  { id: 'home', label: 'Home', Icon: HomeIcon, soon: false },
-  { id: 'games', label: 'Games', Icon: GamepadIcon, soon: false },
-  { id: 'stats', label: 'Stats', Icon: ChartIcon, soon: true },
-  { id: 'settings', label: 'Settings', Icon: GearIcon, soon: false },
-  { id: 'about', label: 'About', Icon: InfoIcon, soon: false },
+const NAV: { id: NavView; label: string; Icon: ComponentType<{ className?: string }> }[] = [
+  { id: 'home', label: 'Home', Icon: HomeIcon },
+  { id: 'games', label: 'Games', Icon: GamepadIcon },
+  { id: 'stats', label: 'Stats', Icon: ChartIcon },
+  { id: 'settings', label: 'Settings', Icon: GearIcon },
+  { id: 'about', label: 'About', Icon: InfoIcon },
 ]
 
 export function DashboardShell() {
@@ -89,14 +92,16 @@ export function DashboardShell() {
                 >
                   <item.Icon className="size-5" />
                   <span className="flex-1">{item.label}</span>
-                  {item.soon && <SoonBadge />}
                 </button>
               </li>
             ))}
           </ul>
         </nav>
 
-        <div className="mt-auto flex flex-col items-center rounded-2xl border border-line bg-surface/70 p-5 text-center">
+        {/* Account, lg and wider: right above the trophy card (spec 0009, AC-7). */}
+        <div className="mt-auto flex flex-col gap-3">
+          <AccountArea placement="sidebar" />
+        <div className="flex flex-col items-center rounded-2xl border border-line bg-surface/70 p-5 text-center">
           <img src={trophy} alt="" className="size-14 object-contain" />
           <p className="mt-3 font-bold text-ink">Beat Your High Score!</p>
           <p className="mt-1 text-sm text-muted">One more run on your break?</p>
@@ -108,6 +113,7 @@ export function DashboardShell() {
           >
             <ArrowRightIcon className="size-4" />
           </button>
+        </div>
         </div>
       </aside>
 
@@ -134,8 +140,10 @@ export function DashboardShell() {
         )}
 
         {/* Top bar, below lg. */}
-        <header className="flex items-center border-b border-line px-5 py-4 lg:hidden">
+        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-3 lg:hidden">
           <Logo />
+          {/* Account, below lg (spec 0009, AC-7). */}
+          <AccountArea placement="topbar" />
         </header>
 
         {/* The page title for screen readers; each view has its own visible heading. */}
@@ -150,7 +158,7 @@ export function DashboardShell() {
             {view === 'settings' && <SettingsView />}
             {view === 'about' && <AboutView onGoHome={() => setView('home')} />}
             {view === 'library' && <LibraryView bookId={libraryBook} onOpenBook={setLibraryBook} />}
-            {view !== 'library' && current.soon && <ComingSoonView title={current.label} onBack={() => setView('home')} />}
+            {view === 'stats' && <StatsView />}
           </div>
         </div>
 
@@ -169,12 +177,6 @@ export function DashboardShell() {
                 >
                   <item.Icon className="size-6" />
                   {item.label}
-                  {item.soon && (
-                    <>
-                      <span aria-hidden className="absolute top-2 right-[calc(50%-1.1rem)] size-1.5 rounded-full bg-gold" />
-                      <span className="sr-only"> (coming soon)</span>
-                    </>
-                  )}
                 </button>
               </li>
             ))}
@@ -186,19 +188,12 @@ export function DashboardShell() {
   )
 }
 
+/** The LiveCode logo plus "Games"; screen readers hear "LiveCode Games". */
 function Logo() {
   return (
-    <p className="flex items-center gap-1 text-lg font-semibold text-ink">
-      <span aria-hidden className="font-mono font-bold text-accent">
-        {'</>'}
-      </span>
-      LiveCode Games
+    <p className="flex items-center gap-2 text-lg font-semibold text-ink">
+      <img src={logo} alt="LiveCode" width={600} height={207} className="h-9 w-auto" />
+      Games
     </p>
-  )
-}
-
-function SoonBadge() {
-  return (
-    <span className="rounded-full border border-line px-2 py-0.5 text-[0.7rem] font-semibold text-muted">Soon</span>
   )
 }

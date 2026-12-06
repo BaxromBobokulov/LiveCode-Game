@@ -1,6 +1,4 @@
-import { Button } from '../../components/Button'
-import { ArrowLeftIcon, ArrowRightIcon, GamepadIcon } from '../../components/icons'
-import startMascot from '../../assets/start-mascot.webp'
+import { ArrowRightIcon, GamepadIcon } from '../../components/icons'
 import { GameGrid } from './GameCard'
 import { HeroCarousel } from './HeroCarousel'
 import { ProgressPanel } from './ProgressPanel'
@@ -47,28 +45,6 @@ export function GamesView() {
       </h2>
       <p className="mt-2 mb-6 text-muted">Pick a game for your break. More are on the way.</p>
       <GameGrid />
-    </section>
-  )
-}
-
-/** Stats for now (spec 0004, AC-4). */
-export function ComingSoonView({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <section
-      aria-labelledby="soon-heading"
-      className="mx-auto flex max-w-md flex-col items-center rounded-3xl border border-line bg-surface/70 px-6 py-12 text-center"
-    >
-      <h2 id="soon-heading" className="text-3xl font-extrabold text-ink">
-        {title}
-      </h2>
-      <p className="mt-2 text-lg text-muted">Coming soon</p>
-      <img src={startMascot} alt="" className="my-8 h-auto max-h-48 w-auto" />
-      <div className="w-full sm:w-56">
-        <Button variant="secondary" onClick={onBack}>
-          <ArrowLeftIcon className="size-4" />
-          Back to Home
-        </Button>
-      </div>
     </section>
   )
 }

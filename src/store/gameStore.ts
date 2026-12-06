@@ -34,6 +34,18 @@ import { correctChars } from '../engine/wordRush'
 import { averageAccuracy, averageWpm } from '../engine/progress'
 import { trackLibraryBookAbandoned, trackLibraryBookFinished, trackLibraryGameOver } from '../lib/analytics'
 import { trackLibraryChapterLoadFailed } from '../lib/analytics'
+import { submitRun } from '../lib/scores'
+import type { RunScore } from '../lib/scoreQueue'
+import { useAuthStore } from './authStore'
+
+/**
+ * Sends a finished run to the leaderboard when the player is signed in (spec
+ * 0009, AC-10). Fire and forget: the results screen never waits for it.
+ */
+function submitToLeaderboard(run: RunScore): void {
+  const { status, userId } = useAuthStore.getState()
+  submitRun(run, { status, userId })
+}
 
 /**
  * Saves Library progress or badges, dropping entries for books no longer in
@@ -217,6 +229,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...(isNewBest && { bestScore: finalScore }),
     })
     trackGameOver('classic', finalScore)
+    submitToLeaderboard({ mode: 'classic', score: finalScore })
   },
 
   resetToMenu: () => set({ status: 'menu', score: 0, libraryChapter: null, libraryReplay: null }),
@@ -254,6 +267,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...(run && { typingTotals: addToTyping(get().typingTotals, run) }),
     })
     trackGameOver('syntax', finalScore, stats)
+    submitToLeaderboard({ mode: 'syntax', score: finalScore, wpm: stats.wpm, accuracy: stats.accuracy })
   },
 
   // --- Dashboard progress (spec 0004) ---
@@ -301,6 +315,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...(isNewBest && { wordBestWpm: wpm }),
     })
     trackWordGameOver(result)
+    // Word Rush ranks by WPM (spec 0009, AC-10): the score sent is the WPM.
+    submitToLeaderboard({ mode: 'word', score: wpm, wpm, accuracy })
   },
 
   // --- Library (spec 0006) ---
@@ -491,6 +507,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     }
     set({ status: 'gameover', score: points, lastLibraryResult: result, library: progress, libraryBadges: badges, libraryChapter: null })
     trackLibraryGameOver(result)
+    // Library ranks by chars read (spec 0009, AC-10): correct characters, not points. Replays return above.
+    submitToLeaderboard({ mode: 'library', score: correct })
     if (finished) {
       trackLibraryBookFinished(book.id, averageWpm(entry.totals) ?? 0, averageAccuracy(entry.totals) ?? 0, badgeIsNew)
     }

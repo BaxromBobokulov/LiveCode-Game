@@ -6,6 +6,7 @@ import { findBook } from '../../constants/books'
 import { bookProgressChars, chapterAction } from '../../engine/library'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
+import { SignInNudge } from '../auth/SignInNudge'
 import { keyboardGateNote, useCanPlaySyntaxRush } from './useCanPlaySyntaxRush'
 import { useOpenChapter } from './useOpenChapter'
 
@@ -162,6 +163,7 @@ export function LibraryResults() {
           Back to chapters
         </Button>
       </div>
+      <SignInNudge ready={inputReady} />
     </ScreenFrame>
   )
 }

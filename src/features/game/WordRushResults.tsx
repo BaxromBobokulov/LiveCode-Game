@@ -4,6 +4,7 @@ import { ArrowLeftIcon, PlayIcon } from '../../components/icons'
 import startMascot from '../../assets/start-mascot.webp'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
+import { SignInNudge } from '../auth/SignInNudge'
 import { keyboardGateNote, useCanPlaySyntaxRush } from './useCanPlaySyntaxRush'
 
 /**
@@ -93,6 +94,7 @@ export function WordRushResults() {
           Back to Menu
         </Button>
       </div>
+      <SignInNudge ready={inputReady} />
     </ScreenFrame>
   )
 }

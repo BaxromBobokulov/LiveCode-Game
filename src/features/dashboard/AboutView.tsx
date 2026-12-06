@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import logo from '../../assets/livecode-logo.webp'
 import { Button } from '../../components/Button'
 import {
   ArrowLeftIcon,
@@ -86,10 +87,8 @@ export function AboutView({ onGoHome }: { onGoHome: () => void }) {
 
         <div className="relative sm:max-w-[58%]">
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-canvas/50 px-3.5 py-1.5 text-sm text-ink">
-            <span aria-hidden className="font-mono font-bold text-accent">
-              {'</>'}
-            </span>
-            LiveCode Game
+            <img src={logo} alt="LiveCode" width={600} height={207} className="h-7 w-auto" />
+            Games
           </p>
           <h3 className="mt-5 text-4xl leading-tight font-extrabold text-ink sm:text-5xl">
             Learn. <span className="text-accent">Play</span>. Improve.

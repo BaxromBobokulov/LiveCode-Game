@@ -10,6 +10,8 @@ import { WordRushScreen } from './features/game/WordRushScreen'
 import { WordRushResults } from './features/game/WordRushResults'
 import { LibraryScreen } from './features/game/LibraryScreen'
 import { LibraryResults } from './features/game/LibraryResults'
+import { AuthScreen } from './features/auth/AuthScreen'
+import { useAuthStore } from './store/authStore'
 
 function App() {
   // Only the status is read here, so score updates never re-render the app.
@@ -18,10 +20,18 @@ function App() {
   // Which mode's screens to show (specs 0002, 0005). Only read during a run or on game over.
   // An explicit four way switch, so a typing mode never mounts a canvas (spec 0006, AC-10).
   const mode = useGameStore((state) => state.mode)
+  const authOpen = useAuthStore((state) => state.authOpen)
 
   return (
     <main className="h-full bg-canvas font-sans text-ink">
-      {status === 'menu' && <DashboardShell />}
+      {/* The sign in screen (spec 0009) covers the dashboard, which stays mounted
+          (inert underneath) so closing it shows the same view again. */}
+      {status === 'menu' && (
+        <div className="h-full" inert={authOpen}>
+          <DashboardShell />
+        </div>
+      )}
+      {status === 'menu' && authOpen && <AuthScreen />}
       {inRun && mode === 'word' && <WordRushScreen />}
       {inRun && mode === 'library' && <LibraryScreen />}
       {inRun && (mode === 'classic' || mode === 'syntax') && (

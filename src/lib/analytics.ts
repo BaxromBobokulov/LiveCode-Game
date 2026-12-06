@@ -158,6 +158,28 @@ export function trackWordRushBlockedClick(): void {
   track('word_rush_blocked_click', {})
 }
 
+// --- Accounts and leaderboard (spec 0009, AC-21). identify() is never called. ---
+
+/** A sign in code was sent: from Continue, or from Resend (`resend: true`). */
+export function trackAuthCodeSent(resend: boolean): void {
+  track('auth_code_sent', { resend })
+}
+
+/** A code was verified. `new_user` is true on the account's first ever sign in. */
+export function trackAuthSignedIn(newUser: boolean): void {
+  track('auth_signed_in', { new_user: newUser })
+}
+
+/** The player chose Log out (a rejected token refresh sends nothing). */
+export function trackAuthSignedOut(): void {
+  track('auth_signed_out', {})
+}
+
+/** A leaderboard tab was shown. `mode` is the database name (`syntax-rush`, ...). */
+export function trackLeaderboardViewed(mode: string): void {
+  track('leaderboard_viewed', { mode })
+}
+
 /** The result card PNG download started. Not called yet: the result card does not exist so far. */
 export function trackResultImageDownloaded(mode: GameMode, score: number): void {
   track('result_image_downloaded', { mode: modeName(mode), score })

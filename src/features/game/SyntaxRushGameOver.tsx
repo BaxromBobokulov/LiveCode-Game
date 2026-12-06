@@ -5,6 +5,7 @@ import { ScoreBadge } from '../../components/ScoreBadge'
 import gameOverMascot from '../../assets/game-over-mascot.webp'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
+import { SignInNudge } from '../auth/SignInNudge'
 import { SYNTAX_GATE_NOTE, useCanPlaySyntaxRush } from './useCanPlaySyntaxRush'
 
 /**
@@ -86,6 +87,7 @@ export function SyntaxRushGameOver() {
           Back to Menu
         </Button>
       </div>
+      <SignInNudge ready={inputReady} />
     </ScreenFrame>
   )
 }

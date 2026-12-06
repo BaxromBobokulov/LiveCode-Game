@@ -5,6 +5,7 @@ import { ScoreBadge } from '../../components/ScoreBadge'
 import gameOverMascot from '../../assets/game-over-mascot.webp'
 import { useGameStore } from '../../store/gameStore'
 import { ScreenFrame } from './ScreenFrame'
+import { SignInNudge } from '../auth/SignInNudge'
 
 /**
  * How long the buttons ignore input after the screen appears, in ms. Players
@@ -57,6 +58,7 @@ export function GameOverScreen() {
           Back to Menu
         </Button>
       </div>
+      <SignInNudge ready={inputReady} />
     </ScreenFrame>
   )
 }

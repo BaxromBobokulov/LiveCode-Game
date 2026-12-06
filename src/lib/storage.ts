@@ -1,4 +1,5 @@
 import type { BookProgress, LibraryBadge, LibraryBadges, LibraryProgress, TypingTotals } from '../engine/types'
+import type { QueuedScore } from './scoreQueue'
 
 const BEST_SCORE_KEY = 'livecode-game-bestscore'
 
@@ -272,6 +273,73 @@ export function setSoundOn(on: boolean): void {
     localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
   } catch {
     // Storage is full or blocked.
+  }
+}
+
+// --- Score queue (spec 0009, AC-11) ---
+// Scores that failed to reach the leaderboard, waiting to be sent again.
+// Pending account data, not device progress: clearProgress never touches it.
+
+const SCORE_QUEUE_KEY = 'livecode-game-score-queue'
+const DB_GAME_MODES: readonly string[] = ['classic', 'syntax-rush', 'word-rush', 'library']
+
+const isSmallOrNull = (value: unknown): value is number | null => value === null || isWhole(value)
+
+const asQueuedScore = (value: unknown): QueuedScore | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const v = value as Record<string, unknown>
+  if (typeof v.id !== 'string' || v.id === '') return null
+  if (v.userId !== null && typeof v.userId !== 'string') return null
+  if (typeof v.gameMode !== 'string' || !DB_GAME_MODES.includes(v.gameMode)) return null
+  if (!isWhole(v.score) || !isSmallOrNull(v.wpm) || !isSmallOrNull(v.accuracy)) return null
+  return {
+    id: v.id,
+    userId: v.userId,
+    gameMode: v.gameMode as QueuedScore['gameMode'],
+    score: v.score,
+    wpm: v.wpm,
+    accuracy: v.accuracy,
+  }
+}
+
+/** The queued scores. Never throws; bad entries are dropped. */
+export function getScoreQueue(): QueuedScore[] {
+  try {
+    const raw = localStorage.getItem(SCORE_QUEUE_KEY)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(asQueuedScore).filter((entry): entry is QueuedScore => entry !== null)
+  } catch {
+    return []
+  }
+}
+
+/** Saves the queue (removes the key when empty). A failed write is ignored. */
+export function setScoreQueue(queue: readonly QueuedScore[]): void {
+  try {
+    if (queue.length === 0) localStorage.removeItem(SCORE_QUEUE_KEY)
+    else localStorage.setItem(SCORE_QUEUE_KEY, JSON.stringify(queue))
+  } catch {
+    // Storage is full or blocked. The score is lost for the leaderboard only.
+  }
+}
+
+/** True when any value is saved under `key`. Used to see a saved Supabase session without loading Supabase. */
+export function hasStoredItem(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== null
+  } catch {
+    return false
+  }
+}
+
+/** Removes one key. Never throws. */
+export function removeStoredItem(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Blocked storage: nothing to remove.
   }
 }
 
